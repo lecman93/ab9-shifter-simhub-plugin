@@ -181,11 +181,15 @@ For example, add a Text/Label element to a SimHub dashboard and bind it to `AB9S
 
 These properties are independent of SimHub Motion. The plugin does not read or modify Motion's selected profile, settings or internal code.
 
-### 8. Companion DLL: gear-change overlay
+### 8. Companion DLL: gearbox profile-change overlay
 
-The overall setup also includes a **separate companion DLL** used for the gear-change overlay. It complements the main plugin by providing a visual gear-change display.
+The repository also includes a **companion DLL for the overlay**, located in the `AB9 Overlay` folder.
 
-This companion is a separate component and must be distributed and installed separately when used. **It is not included in the main Stable 0.10 source archive described here.** Its source repository, filename and installation instructions should be documented alongside that component's own source.
+This overlay displays **gearbox profile changes**. It provides a visual indication of which gearbox profile is currently selected when the user switches between configurations (for example, H-pattern, sequential, or another configured gate layout).
+
+It is **not** a gear indicator and does not display every individual gear shift. Its purpose is to notify the user when the selected gearbox profile changes.
+
+The overlay DLL is included in this same repository, under `AB9 Overlay`, alongside the main `AB9 Active Shifter` plugin. Build and install it according to the project and instructions provided in that folder.
 
 ## Features retained from the upstream project
 

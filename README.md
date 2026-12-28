@@ -164,11 +164,15 @@ Exemple de scénario d'automatisation :
 
 Le plugin SimHub reste chargé pendant cette séquence : il n'est pas nécessaire de le décharger puis de le recharger.
 
-### 8. DLL compagnon : overlay de changement de rapport
+### 8. DLL compagnon : overlay de changement de profil de boîte
 
-Le workflow comprend également une **DLL compagnon distincte**, destinée à l'overlay de changement de rapport. Elle complète le plugin principal en affichant visuellement les changements de rapport.
+Le dépôt contient également une **DLL compagnon dédiée à l'overlay**, dans le dossier `AB9 Overlay`.
 
-Cette DLL est un composant séparé du plugin AB9 Active Shifter : elle doit être distribuée et installée séparément si elle est utilisée. **Elle n'est pas incluse dans le projet principal présenté dans ce dépôt à la version 0.10.** Son nom de fichier, son dépôt et ses instructions d'installation doivent être documentés avec ses propres sources.
+Cet overlay affiche le **changement de profil de boîte de vitesses** : il permet de visualiser quel profil de boîte est sélectionné lorsque l'utilisateur passe d'une configuration à une autre (par exemple H-pattern, séquentielle ou une autre grille configurée).
+
+Il ne s'agit donc **pas** d'un indicateur du rapport engagé ni d'un affichage à chaque passage de vitesse. Son rôle est d'informer visuellement l'utilisateur du changement de profil de boîte.
+
+La DLL de l'overlay est fournie dans ce même dépôt, dans `AB9 Overlay`, en complément du plugin principal `AB9 Active Shifter`. Elle doit être compilée et installée selon les instructions et le projet propres à ce dossier.
 
 ## Fonctions héritées du projet d'origine
 
