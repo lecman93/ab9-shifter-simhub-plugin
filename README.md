@@ -1,5 +1,7 @@
 # AB9 Active Shifter — Fork communautaire
 
+[![FR](https://img.shields.io/badge/FR-Fran%C3%A7ais-0055A4?style=flat)](README.md) [![EN](https://img.shields.io/badge/EN-English-555555?style=flat)](README_EN.md)
+
 **Fork communautaire du plugin AB9 Active Shifter pour SimHub**, avec des améliorations orientées simulation automobile : ressenti mécanique, stabilité du retour de force, profils par véhicule, Garage illustré et nouvelles grilles de boîte.
 
 > Projet indépendant, non affilié à MOZA, Simagic, SimHub ou vJoy. Il ne bénéficie d'aucun support officiel de ces sociétés.
@@ -191,19 +193,45 @@ Le fork conserve également les fonctions principales du plugin :
 
 ## Installation
 
-Le plugin principal est compilé sous forme de DLL **.NET Framework 4.8**.
+Le plugin principal est fourni sous forme de DLL **.NET Framework 4.8**. Le dépôt contient également le composant compagnon **AB9 Overlay**, qui affiche les changements de profil de boîte (et non les rapports engagés).
+
+Deux méthodes d'installation sont possibles.
+
+### Méthode 1 — Installation manuelle
 
 1. Fermer SimHub.
-2. Copier `AB9ActiveShifter.dll` dans le dossier d'installation de SimHub, généralement :
-
+2. Copier la DLL compilée du plugin principal :
+   ```text
+   src\AB9ActiveShifter\bin\Release\AB9ActiveShifter.dll
+   ```
+3. Si vous souhaitez également utiliser l'overlay, copier la DLL compilée du composant depuis le dossier de sortie du projet situé dans `AB9 Overlay`.
+4. Coller la ou les DLL dans le dossier d'installation de SimHub, généralement :
    ```text
    C:\Program Files (x86)\SimHub\
    ```
+5. Redémarrer SimHub.
+6. Activer **AB9 Active Shifter** dans **Settings → Plugins**, puis ouvrir la page de configuration **AB9 Shifter**.
 
-3. Redémarrer SimHub.
-4. Activer **AB9 Active Shifter** dans **Settings → Plugins**.
-5. Ouvrir la page de configuration **AB9 Shifter**.
-6. Effectuer la préparation de la base, choisir la sortie des rapports et vérifier chaque rapport à faible puissance avant utilisation.
+L'installation de **AB9 Overlay** est facultative : le plugin principal fonctionne sans ce composant compagnon.
+
+### Méthode 2 — Installation automatique (recommandée)
+
+Le dépôt fournit un script PowerShell `install.ps1` à la racine du projet. Depuis cette racine :
+
+1. Lancer `install.ps1` dans PowerShell.
+2. Le script compile le plugin principal en configuration `Release`.
+3. Il propose ensuite de compiler et d'installer également **AB9 Overlay** :
+   - répondre `Y` pour inclure l'overlay ;
+   - répondre `N` pour installer uniquement le plugin principal.
+4. Le script ferme SimHub si nécessaire, copie les DLL sélectionnées dans son dossier d'installation et redémarre SimHub si celui-ci était ouvert (sauf option contraire).
+
+Le script peut demander une élévation des droits administrateur pour copier les fichiers dans le dossier de SimHub. Les options `-SkipBuild`, `-NoRestart` et `-SimHubDir` permettent d'adapter son comportement ; voir l'aide du script avec `Get-Help .\install.ps1`.
+
+### Après l'installation
+
+- Vérifier que **AB9 Active Shifter** est activé dans **Settings → Plugins**.
+- Configurer la base, choisir la méthode de sortie des rapports et vérifier chaque rapport à faible puissance avant utilisation.
+- Si l'overlay a été installé, vérifier également son activation/configuration dans SimHub selon le composant fourni.
 
 Les dépendances de sortie (par exemple vJoy ou SimHub Control Mapper) doivent être configurées selon le mode choisi. Se reporter aux guides du dépôt pour les étapes détaillées.
 

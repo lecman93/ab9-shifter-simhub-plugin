@@ -1,5 +1,7 @@
 # AB9 Active Shifter — Community Fork
 
+[![FR](https://img.shields.io/badge/FR-Fran%C3%A7ais-555555?style=flat)](README.md) [![EN](https://img.shields.io/badge/EN-English-0055A4?style=flat)](README_EN.md)
+
 **A community fork of the AB9 Active Shifter SimHub plugin**, focused on improving mechanical feel, force-feedback stability, per-vehicle configuration, an illustrated Garage and additional gear-gate layouts.
 
 > This is an independent project. It is not affiliated with or officially supported by MOZA, Simagic, SimHub or vJoy.
@@ -104,7 +106,7 @@ There is no mandatory pixel dimension. For a clean result in the vehicle cards, 
 Photos are copied into the local plugin data folder rather than merely linked to their original location:
 
 ```text
-%LOCALAPPDATA%\\AB9ActiveShifter\\VehicleImages
+%LOCALAPPDATA%\AB9ActiveShifter\VehicleImages
 ```
 
 Each photo is associated with the **game + vehicle identity** pair. This avoids collisions when two simulators use the same vehicle name. The stored filename is generated from a fingerprint of that identity.
@@ -208,19 +210,45 @@ The fork also retains the main features of the original plugin:
 
 ## Installation
 
-The main plugin is built as a **.NET Framework 4.8** DLL.
+The main plugin is provided as a **.NET Framework 4.8** DLL. The repository also contains the **AB9 Overlay** companion component, which displays gearbox profile changes (not individual gear selections).
+
+There are two ways to install the components.
+
+### Method 1 — Manual installation
 
 1. Close SimHub.
-2. Copy `AB9ActiveShifter.dll` into the SimHub installation folder, usually:
-
+2. Copy the compiled main plugin DLL:
    ```text
-   C:\\Program Files (x86)\\SimHub\\
+   src\AB9ActiveShifter\bin\Release\AB9ActiveShifter.dll
    ```
+3. If you also want the overlay, copy the compiled overlay DLL from the build-output folder of the project located in `AB9 Overlay`.
+4. Paste the selected DLL file(s) into the SimHub installation folder, usually:
+   ```text
+   C:\Program Files (x86)\SimHub\
+   ```
+5. Restart SimHub.
+6. Enable **AB9 Active Shifter** under **Settings → Plugins**, then open the **AB9 Shifter** configuration page.
 
-3. Restart SimHub.
-4. Enable **AB9 Active Shifter** under **Settings → Plugins**.
-5. Open the **AB9 Shifter** configuration page.
-6. Configure the base, choose the gear-output method and test each gear at low force before normal use.
+Installing **AB9 Overlay** is optional: the main plugin works without this companion component.
+
+### Method 2 — Automatic installation (recommended)
+
+The repository provides a PowerShell installer named `install.ps1` in the project root. From that root folder:
+
+1. Run `install.ps1` in PowerShell.
+2. The script builds the main plugin using the `Release` configuration.
+3. It then asks whether you also want to build and install **AB9 Overlay**:
+   - answer `Y` to include the overlay;
+   - answer `N` to install only the main plugin.
+4. The script closes SimHub if needed, copies the selected DLLs into the SimHub installation folder, and restarts SimHub if it was running (unless an option disables the restart).
+
+The script may request administrator elevation to copy files into the SimHub folder. The `-SkipBuild`, `-NoRestart` and `-SimHubDir` options are available to adjust its behaviour; run `Get-Help .\install.ps1` for the script help.
+
+### After installation
+
+- Make sure **AB9 Active Shifter** is enabled under **Settings → Plugins**.
+- Configure the base, choose the gear-output method and test each gear at low force before normal use.
+- If the overlay was installed, also check its activation/configuration in SimHub as applicable to the supplied component.
 
 Output dependencies (for example vJoy or SimHub Control Mapper) must be configured for the selected mode. See the repository documentation for detailed setup instructions.
 
