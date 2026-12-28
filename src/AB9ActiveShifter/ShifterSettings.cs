@@ -107,6 +107,7 @@ namespace AB9ActiveShifter
         private int _seqOvertravel = 2500;
         private double _seqStopForcePct = 90;
         private double _seqClickPct = 60;
+        private double _seqReturnForcePct = 72;
         private int _prndLaneHalfLength = 12000;
         private double _prndDetentForcePct = 45;
         private int _prndNotchHalfWidth = 600;
@@ -622,7 +623,8 @@ namespace AB9ActiveShifter
                 return _pattern == GatePattern.H7R
                     || _pattern == GatePattern.H6R
                     || _pattern == GatePattern.H5R
-                    || _pattern == GatePattern.H6;
+                    || _pattern == GatePattern.H6
+                    || _pattern == GatePattern.H4R;
             }
         }
 
@@ -713,6 +715,9 @@ namespace AB9ActiveShifter
 
         /// <summary>The click's kick: a 25 ms burst in the stroke's direction when a shift fires.</summary>
         public double SeqClickPct { get { return _seqClickPct; } set { Set(ref _seqClickPct, value); } }
+
+        /// <summary>Restoring spring strength on the return stroke, independent of entry resistance.</summary>
+        public double SeqReturnForcePct { get { return _seqReturnForcePct; } set { Set(ref _seqReturnForcePct, value); } }
 
         /// <summary>Distance from centre to each end of the PRND lane. Its own dial, not the throw.</summary>
         public int PrndLaneHalfLength { get { return _prndLaneHalfLength; } set { Set(ref _prndLaneHalfLength, value); } }
@@ -1138,6 +1143,7 @@ namespace AB9ActiveShifter
                 SeqOvertravel = SeqOvertravel,
                 SeqStopForcePct = SeqStopForcePct,
                 SeqClickPct = SeqClickPct,
+                SeqReturnForcePct = SeqReturnForcePct,
                 PrndLaneHalfLength = PrndLaneHalfLength,
                 PrndDetentForcePct = PrndDetentForcePct,
                 PrndNotchHalfWidth = PrndNotchHalfWidth,
@@ -1265,6 +1271,7 @@ namespace AB9ActiveShifter
                 WallAttackMs = d.WallAttackMs;
                 SeqStopForcePct = d.SeqStopForcePct;
                 SeqClickPct = d.SeqClickPct;
+                SeqReturnForcePct = d.SeqReturnForcePct;
                 HandbrakeForceProgressionPct = d.HandbrakeForceProgressionPct;
                 HandbrakeForceCurve = d.HandbrakeForceCurve;
                 HandbrakePullForcePct = d.HandbrakePullForcePct;

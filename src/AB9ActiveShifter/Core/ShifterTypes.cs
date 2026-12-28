@@ -39,7 +39,10 @@ namespace AB9ActiveShifter.Core
         H6 = 5,
 
         /// <summary>One-sided progressive lever with proportional vJoy Z output.</summary>
-        Handbrake = 6
+        Handbrake = 6,
+
+        /// <summary>Three columns: 1/2, 3/4, and reverse in the outer rear slot.</summary>
+        H4R = 7
     }
 
     /// <summary>

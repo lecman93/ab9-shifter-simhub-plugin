@@ -150,9 +150,9 @@ before enabling force. Start low and raise it gradually with a hand on the lever
 
 The screenshots show example settings, not recommended starting strengths.
 
-There are eleven presets: **7+R lockout**, **7+R lockout (short throw, loose)**,
+There are twelve presets: **7+R lockout**, **7+R lockout (short throw, loose)**,
 **7+R lockout (short throw, stiff, sport)**, **5+R**,
-**5+R (narrow, short throw, stiff, sport)**, **5+R wide**,
+**5+R (narrow, short throw, stiff, sport)**, **5+R wide**, **4+R classic rally**,
 **Sequential**, **Sequential (stiff, short)**, **Automatic (PRND)**,
 **Truck 6-gear (low-range lockout)** and **Handbrake (progressive)**. They are marked `(Preset)` in the picker. Changing a
 profile dial automatically creates an editable copy and keeps the preset available; use

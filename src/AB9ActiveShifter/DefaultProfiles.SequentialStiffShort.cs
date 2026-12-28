@@ -11,11 +11,16 @@ namespace AB9ActiveShifter
             ShifterSettings s = Sequential();
             s.ColumnPinForcePct = 100;
             s.WallRamp = 6000;
-            s.DetentResistPct = 45;
+            s.DetentResistPct = 100;
             s.EngageDepth = 25215;
             s.FxLimiterEnabled = true;
             s.ReleaseDepth = 25715;
-            s.SeqClickPct = 70;
+            s.SeqClickPct = 100;
+            s.DetentHoldPct = 28;
+            s.SeqStopForcePct = 100;
+            s.SeqReturnForcePct = 72;
+            // A little device-side inertia gives the lever some moving mass without making it sluggish.
+            s.BaseInertiaPct = 18;
             return s;
         }
 

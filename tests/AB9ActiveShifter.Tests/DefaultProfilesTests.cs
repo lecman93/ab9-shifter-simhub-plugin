@@ -134,6 +134,7 @@ namespace AB9ActiveShifter.Tests
             Assert.Equal(GatePattern.H7R, Find(store, Preset(DefaultProfiles.SevenRName)).Pattern);
             Assert.Equal(GatePattern.H7R, Find(store, Preset(DefaultProfiles.SportShortThrowName)).Pattern);
             Assert.Equal(GatePattern.H5R, Find(store, Preset(DefaultProfiles.FiveRName)).Pattern);
+            Assert.Equal(GatePattern.H4R, Find(store, Preset(DefaultProfiles.FourRallyName)).Pattern);
             Assert.Equal(GatePattern.H5R, Find(store, Preset(DefaultProfiles.FiveRSportShortThrowName)).Pattern);
             Assert.Equal(GatePattern.Prnd, Find(store, Preset(DefaultProfiles.PrndName)).Pattern);
             Assert.Equal(GatePattern.H6, Find(store, Preset(DefaultProfiles.TruckName)).Pattern);

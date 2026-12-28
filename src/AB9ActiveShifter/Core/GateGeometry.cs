@@ -43,7 +43,7 @@ namespace AB9ActiveShifter.Core
 
         public GatePattern Pattern { get; private set; }
 
-        /// <summary>How many columns this pattern has. Three for 5+R and the truck 6, four otherwise.</summary>
+        /// <summary>How many columns this pattern has. Three for 5+R, 4+R and truck 6, four otherwise.</summary>
         public int ColumnCount { get; private set; }
 
         /// <summary>
@@ -171,7 +171,7 @@ namespace AB9ActiveShifter.Core
             int patternWidthPct = 100)
         {
             Pattern = pattern;
-            ColumnCount = pattern == GatePattern.H5R || pattern == GatePattern.H6 ? 3 : 4;
+            ColumnCount = pattern == GatePattern.H5R || pattern == GatePattern.H6 || pattern == GatePattern.H4R ? 3 : 4;
             ReverseGear = 8;
 
             MirrorColumns = mirrorColumns;
@@ -810,6 +810,9 @@ namespace AB9ActiveShifter.Core
 
             int raw = column * 2 + (forward ? 1 : 2);
             if (Pattern == GatePattern.H6R && raw == 7) return 0;
+            // Four-speed rally gate: 1/2 on the left, 3/4 in the middle,
+            // reverse in the outer rear slot. The remaining outer slot is empty.
+            if (Pattern == GatePattern.H4R && raw == 5) return 0;
 
             return raw;
         }

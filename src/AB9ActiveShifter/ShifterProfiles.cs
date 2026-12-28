@@ -20,6 +20,31 @@ namespace AB9ActiveShifter
         public List<string> CarModels { get; set; } = new List<string>();
     }
 
+
+    /// <summary>A vehicle-specific tuning layer. The profile remains the source of the gate layout.</summary>
+    public sealed class VehicleConfiguration
+    {
+        public string Game { get; set; }
+        public string CarModel { get; set; }
+        public string ProfileName { get; set; }
+        public ShifterSettings Settings { get; set; }
+    }
+
+    /// <summary>A vehicle SimHub has reported, retained so the user can find frequently used cars.</summary>
+    public sealed class RecentVehicle
+    {
+        public string Game { get; set; }
+        public string CarModel { get; set; }
+        public DateTime LastSeenUtc { get; set; }
+        /// <summary>Local image copied into the plugin's user-data folder; optional for legacy stores.</summary>
+        public string ImagePath { get; set; }
+        public override string ToString()
+        {
+            return string.IsNullOrWhiteSpace(Game) ? CarModel : CarModel + "  —  " + Game;
+        }
+    }
+
+
     /// <summary>
     /// What is actually persisted: every profile plus which one is live. Replaces the single
     /// flat <see cref="ShifterSettings"/> that used to be the whole settings file; a legacy
@@ -31,6 +56,25 @@ namespace AB9ActiveShifter
     {
         public List<ShifterProfile> Profiles { get; set; }
         public string ActiveProfile { get; set; }
+
+        /// <summary>Vehicle tunes are overlays on a profile, never replacements for its gate geometry.</summary>
+        public List<VehicleConfiguration> VehicleConfigurations { get; set; } = new List<VehicleConfiguration>();
+
+        /// <summary>Recently detected cars, newest first. Bounded by the plugin when updated.</summary>
+        public List<RecentVehicle> RecentVehicles { get; set; } = new List<RecentVehicle>();
+
+        public VehicleConfiguration FindVehicleConfiguration(string game, string carModel, string profileName)
+        {
+            if (VehicleConfigurations == null) return null;
+            foreach (VehicleConfiguration item in VehicleConfigurations)
+            {
+                if (item == null || item.Settings == null) continue;
+                if (string.Equals(item.Game ?? string.Empty, game ?? string.Empty, StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(item.CarModel ?? string.Empty, carModel ?? string.Empty, StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(item.ProfileName ?? string.Empty, profileName ?? string.Empty, StringComparison.OrdinalIgnoreCase)) return item;
+            }
+            return null;
+        }
 
         /// <summary>Machine-wide effect provider. Null identifies stores from before the three modes.</summary>
         public OperatingMode? SelectedOperatingMode { get; set; }
@@ -374,6 +418,41 @@ namespace AB9ActiveShifter
 
     public static class SettingsCloner
     {
+        // These are the per-car feel/effect controls. Gate shape, dimensions, gear mapping,
+        // lockout placement, calibration and output-device facts deliberately remain on the profile/rig.
+        private static readonly HashSet<string> VehicleTuningProperties = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "OverallGainPct", "LockoutForcePct", "HomeSpringPct", "DampingPct", "WallFrictionPct", "WallYieldPct",
+            "BaseSpringPct", "BaseDamperPct", "BaseFrictionPct", "BaseInertiaPct",
+            "DetentResistPct", "DetentPullPct", "DetentHoldPct", "SlotStopForcePct", "SeqStopForcePct",
+            "SeqClickPct", "SeqReturnForcePct", "PrndDetentForcePct", "PrndStopForcePct", "PrndLockoutForcePct",
+            "FxEngineEnabled", "FxEngineGainPct", "FxEngineFreqAt1000Rpm",
+            "FxLimiterEnabled", "FxLimiterGainPct", "FxLimiterFreqHz", "FxLimiterFromPct",
+            "FxAbsEnabled", "FxAbsGainPct", "FxAbsFreqHz", "FxTcEnabled", "FxTcGainPct", "FxTcFreqHz",
+            "FxCurbsEnabled", "FxCurbsGainPct", "FxCurbsFreqHz", "FxCurbsFullAtG",
+            "FxShiftEnabled", "FxShiftGainPct", "FxShiftFreqHz", "FxShiftDurationMs",
+            "FxCustomEnabled", "FxCustomProperty", "FxCustomGainPct", "FxCustomFreqHz",
+            "GrindEnabled", "GrindGainPct", "GrindFreqHz", "GrindWallPct", "GrindClutchThresholdPct",
+            "GrindMinSpeedKmh", "GrindRejectsGear", "ClutchBitePointPct",
+            "FxBiteEnabled", "FxBiteGainPct", "FxBiteFreqHz", "FxBiteDurationMs",
+            "FloatShiftingEnabled", "FloatToleranceRpm", "FloatLearnRatios", "FloatRpmAt100Kmh",
+            "FloatScsHandlePositions", "NativeEffectsJson"
+        };
+
+        public static bool IsVehicleTuningProperty(string name)
+        {
+            return !string.IsNullOrEmpty(name) && VehicleTuningProperties.Contains(name);
+        }
+
+        public static void CopyVehicleTuning(ShifterSettings source, ShifterSettings destination)
+        {
+            if (source == null || destination == null) return;
+            foreach (PropertyInfo property in typeof(ShifterSettings).GetProperties(BindingFlags.Public | BindingFlags.Instance))
+            {
+                if (!property.CanRead || !property.CanWrite || !VehicleTuningProperties.Contains(property.Name)) continue;
+                property.SetValue(destination, property.GetValue(source, null), null);
+            }
+        }
         /// <summary>
         /// Copies every public read/write property by reflection, the same trick the trace
         /// header uses: new dials are included automatically, and no event subscriptions ride

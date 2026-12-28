@@ -5,7 +5,7 @@ using AB9ActiveShifter.Core;
 namespace AB9ActiveShifter
 {
     /// <summary>
-    /// What a machine with no saved settings starts with: eleven profiles rather than bare
+    /// What a machine with no saved settings starts with: twelve profiles rather than bare
     /// defaults, written out to disk on that first start so they are ordinary settings from then
     /// on - editable, resettable, and never re-applied over anything a user has tuned.
     /// <para>
@@ -80,6 +80,7 @@ namespace AB9ActiveShifter
         public const string FiveRName = "5+R";
         public const string FiveRSportShortThrowName = "5+R (narrow, short throw, stiff, sport)";
         public const string FiveRWideName = "5+R wide";
+        public const string FourRallyName = "4+R classic rally";
         public const string SequentialName = "Sequential";
         public const string SequentialStiffShortName = "Sequential (stiff, short)";
         public const string PrndName = "Automatic (PRND)";
@@ -88,7 +89,7 @@ namespace AB9ActiveShifter
 
         private static readonly string[] BareNames =
         {
-            SevenRName, ShortThrowName, SportShortThrowName, FiveRName, FiveRSportShortThrowName, FiveRWideName, SequentialName, SequentialStiffShortName, PrndName,
+            SevenRName, ShortThrowName, SportShortThrowName, FiveRName, FiveRSportShortThrowName, FiveRWideName, FourRallyName, SequentialName, SequentialStiffShortName, PrndName,
             TruckName, HandbrakeName
         };
 
@@ -166,6 +167,13 @@ namespace AB9ActiveShifter
             ShifterSettings fiveR = SettingsCloner.Clone(fiveRWide);
             fiveR.PatternWidthPct = NarrowWidthPct;
 
+            // Classic four-speed rally gate: 1/2 in the left column, 3/4 in the
+            // centre column and R in the outer rear slot. Mirror columns/slots remain
+            // available for cars whose reverse position differs.
+            ShifterSettings fourRally = SettingsCloner.Clone(fiveR);
+            fourRally.Pattern = GatePattern.H4R;
+            fourRally.PatternWidthPct = NarrowWidthPct;
+
             var profiles = new List<ShifterProfile>
             {
                 new ShifterProfile { Name = Preset(SevenRName), Settings = sevenR },
@@ -174,6 +182,7 @@ namespace AB9ActiveShifter
                 new ShifterProfile { Name = Preset(FiveRName), Settings = fiveR },
                 new ShifterProfile { Name = Preset(FiveRSportShortThrowName), Settings = FiveRSportShortThrow() },
                 new ShifterProfile { Name = Preset(FiveRWideName), Settings = fiveRWide },
+                new ShifterProfile { Name = Preset(FourRallyName), Settings = fourRally },
                 new ShifterProfile { Name = Preset(SequentialName), Settings = Sequential() },
                 new ShifterProfile { Name = Preset(SequentialStiffShortName), Settings = SequentialStiffShort() },
                 new ShifterProfile { Name = Preset(PrndName), Settings = Automatic() },
@@ -359,15 +368,16 @@ namespace AB9ActiveShifter
             s.SeqOvertravel = 2010;
             s.SeqStopForcePct = 100;
             s.SeqPulseMs = 100;
-            s.SeqClickPct = 71;
+            s.SeqClickPct = 90;
 
             s.ChannelWallForcePct = 100;
             s.WallBlend = 6000;
 
             // Push resistance and click strength are the detent dials in sequential mode.
-            s.DetentResistPct = 60;
+            s.DetentResistPct = 80;
             s.DetentPullPct = 100;
             s.DetentHoldPct = 35;
+            s.BaseInertiaPct = 0;
 
             s.EngageDepth = 12237;
             s.ReleaseDepth = 12737;

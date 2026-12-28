@@ -47,7 +47,7 @@ namespace AB9ActiveShifter.Tests
                     Assert.False(byDefault.LockoutPlacementRepaired);
                 }
 
-                foreach (GatePattern p in new[] { GatePattern.H5R, GatePattern.H6 })
+                foreach (GatePattern p in new[] { GatePattern.H5R, GatePattern.H6, GatePattern.H4R })
                 {
                     GateGeometry geo = Geo(p, LockoutPlacement.PatternDefault, mirror: mirror);
 
@@ -92,7 +92,7 @@ namespace AB9ActiveShifter.Tests
             // Three-column patterns have no fourth-column gap. The user asked for a lockout, so
             // silently having none would be the bigger surprise: the request clamps to the last
             // gap that exists, and the repair is reported for the UI to print.
-            foreach (GatePattern p in new[] { GatePattern.H5R, GatePattern.H6 })
+            foreach (GatePattern p in new[] { GatePattern.H5R, GatePattern.H6, GatePattern.H4R })
             {
                 GateGeometry geo = Geo(p, LockoutPlacement.Gap3);
 

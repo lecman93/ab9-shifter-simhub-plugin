@@ -66,20 +66,21 @@ the way a real H lever rests at the 3/4 gate.
 
 ## Patterns
 
-Seven, selectable per **profile** on Main:
+Eight, selectable per **profile** on Main:
 
 | Pattern | |
 | --- | --- |
 | **7+R** | The full gate above, with the lockout |
 | **6+R** | The slot where 7 would sit genuinely does not exist — the wall over it never opens, so the lever cannot enter it at all. The stock firmware's 6+R leaves the seven-gear gate rendered with that slot merely inert, which is no guard against the misshift that choosing six gears is meant to prevent |
 | **5+R** | Three wider columns, no lockout by default. Standard presets at 60% width and *wide* at the full sweep; **5+R (narrow, short throw, stiff, sport)** uses 40% width, short slot stops, the sport detent and base resistance |
+| **4+R classic rally** | Three columns: 1/2 on the left, 3/4 in the centre and reverse in the outer rear slot. The remaining outer slot is empty. Reverse uses output button 8; mirror the columns/slots if your car's reverse position differs. |
 | **Sequential** | A sprung fore/aft lever: one shift per stroke, with a click you can tune |
 | **Automatic (P R N D)** | A selector lane: four fixed positions in a line, a button held at whichever one the lever is in. No neutral to come back through and no gear to engage — the lever is always somewhere |
 | **Truck 6** | Three wider columns, six plain slots on buttons 1–6, no reverse anywhere — what each button means is your game's business. Made for Eaton-Fuller-style boxes: add the lockout between the first two columns (the shipped truck preset does exactly that) and you have a low-range gate |
 | **Handbrake (analog)** | A calibrated pull from a chosen start to end, adjustable resistance/return curves and proportional vJoy or Linux joystick Z output. The progressive preset includes engine and rear-wheel lock feedback. [Setup and tuning](tuning.md#handbrake) |
 
 **How wide the pattern stands is a dial too.** By default the columns are spread over the whole
-stick, which is right for 7+R and a lot of reach for the three-column patterns — 5+R and the truck
+stick, which is right for 7+R and a lot of reach for the three-column patterns — 5+R, 4+R and the truck
 6 put half as many columns across the same travel, so each shift crosses half again the distance.
 *Pattern width* in Geometry squeezes the pattern in from both sides, keeping its middle
 where it is, with the live gate above the slider showing it happen. Around 67% gives a

@@ -1,5 +1,17 @@
 # AB9 Active Shifter
 
+
+## Stable 0.9 – Garage workspace
+
+- Adds a dedicated Garage tab with a searchable list of vehicles recently detected by SimHub.
+- Shows the associated shifter profile, last detection, and whether vehicle-specific tuning is saved.
+- Selecting a non-current vehicle is inspection-only; it never changes the live shifter configuration.
+- Save/reset actions are enabled only for the vehicle currently reported by the same game.
+- Garage labels are included in the English/French UI dictionary.
+- Keeps the existing automatic profile switching and vehicle-tune storage model.
+
+Build with: `dotnet build AB9ActiveShifter.sln -c Release -p:UseSimHubStubs=true`
+
 [![CI](https://github.com/Gugic/ab9-shifter-simhub-plugin/actions/workflows/ci.yml/badge.svg)](https://github.com/Gugic/ab9-shifter-simhub-plugin/actions/workflows/ci.yml)
 
 A SimHub plugin that turns a force-feedback flight stick into an H-pattern shifter,
@@ -16,7 +28,7 @@ with low gain, and read the [full safety notice](docs/safety.md) before enabling
 
 ## Features
 
-- **Seven patterns:** 7+R, 6+R, 5+R, a six-slot truck gate, sequential, automatic PRND and handbrake.
+- **Eight patterns:** 7+R, 6+R, 5+R, 4+R classic rally, a six-slot truck gate, sequential, automatic PRND and handbrake.
 - **Analog handbrake:** adjustable start/end positions, selectable resistance curves and damped return
   to the chosen start, proportional vJoy or Linux joystick Z output and rear-wheel lock feedback through SimHub.
   [Setup and tuning](docs/tuning.md#handbrake).
@@ -26,8 +38,10 @@ with low gain, and read the [full safety notice](docs/safety.md) before enabling
   traction control, road impacts and shift pulses through SimHub's effect editor.
 - **Optional float shifting:** rev-matched clutchless shifts across all H patterns, with
   game targets, configured ratios or session learning. [Setup and limits](docs/usage.md#float-shifting).
-- **Profiles:** eleven presets, editable copies, import/export, hotkey cycling and automatic
-  selection by vehicle.
+- **Profiles and vehicle tunes:** twelve presets, editable copies, import/export, hotkey cycling
+  and automatic profile selection by vehicle. SimHub-detected cars are kept in a recent-vehicle
+  list, with optional per-car feel/effect overrides saved explicitly; gate geometry and hardware
+  calibration remain shared by the profile/rig.
 - **One-time setup:** AB9 preparation, measured polarity and output configuration; Main then
   brings together the profile picker, live gate and Geometry, Feel and Effects editors.
 - **Flexible rig controls:** onboard AB9 or generic DirectInput base effects, a mode for using
@@ -64,3 +78,8 @@ For everyday controls, see **[usage](docs/usage.md)**, **[tuning](docs/tuning.md
 also covers native AB9 configuration and development.
 
 MIT — [license](LICENSE) · [notices and attribution](NOTICE.md).
+
+
+## H4R classic rally pattern
+
+The H4R pattern adds a classic four-forward-speed plus reverse layout. Its default gate is arranged as 1/2 in the left column, 3/4 in the centre column, and reverse in the outer rear slot. The remaining outer slot is intentionally empty. Use the existing column/slot mirroring controls if the car's reverse position is on the opposite side. Reverse is emitted on the shared button 8; forward gears use buttons 1–4. A dedicated `(Preset) 4+R classic rally` profile is included.

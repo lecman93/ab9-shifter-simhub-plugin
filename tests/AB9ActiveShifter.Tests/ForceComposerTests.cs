@@ -64,6 +64,33 @@ namespace AB9ActiveShifter.Tests
         // ---------------------------------------------------------------- gate walls
 
         [Fact]
+        public void SequentialReturnSpringIsIndependentFromEntryResistance()
+        {
+            EngineConfig strong = FullGainConfig();
+            strong.Pattern = GatePattern.Sequential;
+            strong.EngageDepth = 25000;
+            strong.DetentResistPct = 100;
+            strong.SeqReturnForcePct = 72;
+            EngineConfig soft = FullGainConfig();
+            soft.Pattern = GatePattern.Sequential;
+            soft.EngageDepth = 25000;
+            soft.DetentResistPct = 100;
+            soft.SeqReturnForcePct = 40;
+            int y = Center + 6000;
+
+            // At rest the restoring spring is selected, so changing it changes the return force.
+            int strongReturn = Composer(strong).ComposeSequential(Center, y).ConstantY;
+            int softReturn = Composer(soft).ComposeSequential(Center, y).ConstantY;
+            Assert.True(Math.Abs(strongReturn) > Math.Abs(softReturn));
+
+            // During an outward stroke the engagement resistance remains authoritative and is
+            // unaffected by the return-spring setting.
+            int strongEntry = Composer(strong).ComposeSequential(Center, y, 0, 5000).ConstantY;
+            int softEntry = Composer(soft).ComposeSequential(Center, y, 0, 5000).ConstantY;
+            Assert.Equal(strongEntry, softEntry);
+        }
+
+        [Fact]
         public void FractionalStrengthAndGainReachTheForceBeforeRounding()
         {
             var cfg = FullGainConfig();

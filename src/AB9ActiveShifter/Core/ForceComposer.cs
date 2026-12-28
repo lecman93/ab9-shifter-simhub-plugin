@@ -63,6 +63,7 @@ namespace AB9ActiveShifter.Core
         private readonly int _slotStopForce;
         private readonly int _seqStopForce;
         private readonly int _seqClickForce;
+        private readonly int _seqReturnForce;
         private readonly int _prndDetentForce;
         private readonly int _prndStopForce;
         private readonly int _damperCoeff;
@@ -88,7 +89,8 @@ namespace AB9ActiveShifter.Core
         private readonly PrndLane _lane;
 
         /// <summary>How long the sequential click's kick lasts, in milliseconds.</summary>
-        private const double SeqClickMs = 25.0;
+        private const double SeqClickMs = 18.0;
+        private const double SeqClickPeakMs = 3.0;
 
         /// <summary>Milliseconds left of the kick fired by the last sequential shift.</summary>
         private double _seqClickLeftMs;
@@ -258,6 +260,7 @@ namespace AB9ActiveShifter.Core
             _slotStopForce = Force(config.SlotStopForcePct, gain);
             _seqStopForce = Force(config.SeqStopForcePct, gain);
             _seqClickForce = Force(config.SeqClickPct, gain);
+            _seqReturnForce = Force(config.SeqReturnForcePct, gain);
             _prndDetentForce = Force(config.PrndDetentForcePct, gain);
             _prndStopForce = Force(config.PrndStopForcePct, gain);
             _lane = config.BuildPrndLane();
@@ -466,7 +469,13 @@ namespace AB9ActiveShifter.Core
             int click = 0;
             if (_seqClickLeftMs > 0)
             {
-                click = _seqClickSign * (int)Math.Round(_seqClickForce * (_seqClickLeftMs / SeqClickMs));
+                double elapsed = SeqClickMs - _seqClickLeftMs;
+                // A short, firm mechanical strike followed by a quick tail. The former
+                // 25 ms linear fade felt more like a soft buzz than a gear dog engaging.
+                double envelope = elapsed <= SeqClickPeakMs
+                    ? 1.0
+                    : GateGeometry.Clamp((SeqClickMs - elapsed) / (SeqClickMs - SeqClickPeakMs), 0.0, 1.0);
+                click = _seqClickSign * (int)Math.Round(_seqClickForce * envelope);
                 if (dtMs > 0) _seqClickLeftMs = Math.Max(0, _seqClickLeftMs - dtMs);
             }
 
@@ -478,7 +487,7 @@ namespace AB9ActiveShifter.Core
 
             frame.ConstantX = LateralLaneForce(x);
 
-            frame.ConstantY = SequentialSpring(y);
+            frame.ConstantY = SequentialSpring(y, vy);
 
             // The return spring keeps the snick's floor: pulling the lever home is its job, so
             // absorbing that assist would leave the lever limp on the way back. The end-stop is
@@ -726,9 +735,10 @@ namespace AB9ActiveShifter.Core
             return Bound(frame, vx, vy, dtMs, _snickFloor, shapeY: true, vibY: vibY);
         }
 
-        /// <summary>Sequential resistance rises to the firing line, drops into a lighter
-        /// hold, then meets the end stop. It always returns home, with no over-centre pocket.</summary>
-        private int SequentialSpring(int y)
+        /// <summary>Sequential entry resistance and return spring share the same restoring
+        /// direction, but are selected independently from stroke velocity. The end stop remains
+        /// a wall and there is no over-centre pocket that could trap a released lever.</summary>
+        private int SequentialSpring(int y, int vy)
         {
             ShiftDir dir = _geo.DirectionOf(y);
             int depth = Math.Abs(y - GateGeometry.AxisCenter);
@@ -737,14 +747,31 @@ namespace AB9ActiveShifter.Core
             double magnitude;
             if (depth < threshold)
             {
-                magnitude = _detentResistMax * (depth / (double)threshold);
+                // Outward resistance and return spring are separate, as on a mechanical
+                // sequential mechanism. The previous single DetentResistPct value made a
+                // 100% entry setting equally resist the return and could leave the lever
+                // reluctant to centre. Velocity identifies the direction once moving; at
+                // rest the restoring spring is selected so a released lever comes home.
+                bool movingOutward = Math.Abs(vy) > 800 && Math.Sign(vy) == Math.Sign(y - GateGeometry.AxisCenter);
+                double outwardBlend = movingOutward
+                    ? GateGeometry.Clamp((Math.Abs(vy) - 800) / 4200.0, 0.0, 1.0)
+                    : 0.0;
+                double t = GateGeometry.Clamp(depth / (double)threshold, 0.0, 1.0);
+                double shaped = t * (1.0 + 0.45 * (1.0 - t));
+                double strokeForce = _seqReturnForce + ((_detentResistMax - _seqReturnForce) * outwardBlend);
+                magnitude = strokeForce * shaped;
             }
             else
             {
-                magnitude = _detentHold;
+                bool movingOutward = Math.Abs(vy) > 800 && Math.Sign(vy) == Math.Sign(y - GateGeometry.AxisCenter);
+                bool returning = Math.Abs(vy) > 800 && !movingOutward;
+                double outwardBlend = movingOutward
+                    ? GateGeometry.Clamp((Math.Abs(vy) - 800) / 4200.0, 0.0, 1.0)
+                    : 0.0;
+                magnitude = _seqReturnForce + ((_detentHold - _seqReturnForce) * outwardBlend);
 
                 int intoStop = depth - threshold - Math.Max(0, _cfg.SeqOvertravel);
-                if (intoStop > 0)
+                if (intoStop > 0 && !returning)
                 {
                     double t = GateGeometry.Clamp(
                         intoStop / (double)Math.Max(1, _cfg.WallRamp), 0.0, 1.0);
@@ -816,9 +843,26 @@ namespace AB9ActiveShifter.Core
             // "assists"). It is still inside the final clamp and the polarity signs; being
             // zero-mean, a sign flip is only a phase shift. Friction never keys on it: a
             // carrier is not a load the lever is pressed against.
-            frame.ConstantX = Combine(Combine(boundedX, Friction(boundedX, vx)), Damping(vx)) * _constantSignX;
-            frame.ConstantY = Combine(Combine(Combine(boundedY, Friction(boundedY, vy)), Damping(vy)), vibY)
+            // Extra wall-motion damping: unlike a global damper this is present only while a
+            // meaningful wall force is being applied. It is zero at rest (so the wall keeps its
+            // full static strength), ramps continuously above the measured hand-hold envelope,
+            // and saturates before high-speed reversals can pump the delayed USB force loop.
+            // This complements, rather than replaces, Yield and Coulomb/viscous wall friction.
+            // The user's latest trace shows the lateral wall is the unstable axis: X reaches
+            // the force clamp while lateral velocity exceeds 150k counts/s. Give X a
+            // stronger, earlier velocity brake without changing the fore/aft feel.
+            int wallDampX = WallMotionDamping(boundedX, vx, 4000, 50000, 0.25);
+            int wallDampY = WallMotionDamping(boundedY, vy, 4000, 18000, 0.18);
+            frame.ConstantX = Combine(Combine(Combine(boundedX, Friction(boundedX, vx)), wallDampX), Damping(vx)) * _constantSignX;
+            frame.ConstantY = Combine(Combine(Combine(Combine(boundedY, Friction(boundedY, vy)), wallDampY), Damping(vy)), vibY)
                               * _constantSignY;
+
+            // Limit the combined two-axis force, not only each component independently.
+            // Independent X/Y clamps allow a diagonal resultant up to sqrt(2) * ForceMax.
+            // The trace from 2026-12-27 reached 13,845 units while each axis remained
+            // individually clamped to 10,000. Scale both components together so the force
+            // direction is preserved and the total vector never exceeds the device limit.
+            LimitCombinedForce(ref frame.ConstantX, ref frame.ConstantY);
 
             frame.DamperCoefficient = _damperCoeff;
             return frame;
@@ -971,9 +1015,33 @@ namespace AB9ActiveShifter.Core
             return (int)Math.Round(GateGeometry.Clamp(force, -_dampingForce, _dampingForce));
         }
 
+        /// <summary>
+        /// A local, smooth velocity brake for loaded gate faces. It cannot soften a static
+        /// press: the term is exactly zero below 4000 counts/s and is bounded to 18% of the
+        /// current wall load. The linear ramp avoids a sign relay around zero velocity.
+        /// </summary>
+        private static int WallMotionDamping(int applied, int velocity, int stillSpeed, int fullSpeed, double maxRatio)
+        {
+            if (applied == 0 || Math.Abs(velocity) <= stillSpeed) return 0;
+            double t = GateGeometry.Clamp((Math.Abs(velocity) - stillSpeed) / (double)Math.Max(1, fullSpeed - stillSpeed), 0.0, 1.0);
+            double cap = Math.Abs(applied) * GateGeometry.Clamp(maxRatio, 0.0, 0.35) * t;
+            return (int)Math.Round(-Math.Sign(velocity) * cap);
+        }
+
         private static int Combine(int a, int b)
         {
             return GateGeometry.Clamp(a + b, -GateGeometry.ForceMax, GateGeometry.ForceMax);
+        }
+
+        private static void LimitCombinedForce(ref int forceX, ref int forceY)
+        {
+            double magnitudeSquared = (double)forceX * forceX + (double)forceY * forceY;
+            double maximum = GateGeometry.ForceMax;
+            if (magnitudeSquared <= maximum * maximum) return;
+
+            double scale = maximum / Math.Sqrt(magnitudeSquared);
+            forceX = (int)Math.Round(forceX * scale);
+            forceY = (int)Math.Round(forceY * scale);
         }
 
         /// <summary>Everything off, so the stick is as free as the hardware allows.</summary>
@@ -1676,7 +1744,7 @@ namespace AB9ActiveShifter.Core
         /// </summary>
         public int StrokeForceAt(ShiftDir direction, int y, bool muted, Column column = Column.None)
         {
-            if (_cfg.Pattern == GatePattern.Sequential) return SequentialSpring(y);
+            if (_cfg.Pattern == GatePattern.Sequential) return SequentialSpring(y, y >= GateGeometry.AxisCenter ? 2000 : -2000);
             if (_cfg.Pattern == GatePattern.Prnd) return PrndLaneForce(y);
             return SlotForceAt(direction, y, muted, column);
         }

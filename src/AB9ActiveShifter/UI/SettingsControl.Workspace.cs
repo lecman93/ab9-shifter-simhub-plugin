@@ -125,9 +125,10 @@ namespace AB9ActiveShifter.UI
             FrameworkElement panel = holder.Content as FrameworkElement;
             if (panel == null) return;
             holder.Content = null;
+            bool french = AB9Localization.IsFrench;
             var window = new Window
             {
-                Title = title + " · " + Plugin.Store.ActiveProfile + " · AB9 Active Shifter",
+                Title = AB9Localization.Translate(title, french) + " · " + Plugin.Store.ActiveProfile + " · AB9 Active Shifter",
                 Width = Math.Min(980, SystemParameters.WorkArea.Width - 60),
                 Height = Math.Min(900, SystemParameters.WorkArea.Height - 60),
                 MinWidth = 660,
@@ -151,6 +152,10 @@ namespace AB9ActiveShifter.UI
             Grid.SetRow(done, 1);
             shell.Children.Add(done);
             window.Content = shell;
+            // Geometry and Feel are hosted in separate top-level windows. Translate the
+            // complete dialog tree here as well as the main settings page.
+            TranslateTree(shell, french);
+            done.Content = AB9Localization.Translate("Done", french);
             window.Loaded += (s, e) =>
             {
                 foreach (var slider in FindTitledSliders(panel))

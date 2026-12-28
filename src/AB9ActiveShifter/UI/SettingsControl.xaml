@@ -34,9 +34,17 @@
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
-        <Border x:Name="UpdateBanner" Grid.Row="0" Visibility="Collapsed" Margin="8,8,8,4" Padding="12,8" Background="#22FFFFFF" CornerRadius="3">
+        <DockPanel Grid.Row="0" LastChildFill="False" Margin="10,6,12,2">
+            <TextBlock Text="Language / Langue" VerticalAlignment="Center" Margin="0,0,8,0" />
+            <ComboBox x:Name="LanguageSelector" Width="115" SelectedIndex="0" SelectionChanged="OnLanguageChanged">
+                <ComboBoxItem Content="English" />
+                <ComboBoxItem Content="Français" />
+            </ComboBox>
+        </DockPanel>
+        <Border x:Name="UpdateBanner" Grid.Row="1" Visibility="Collapsed" Margin="8,8,8,4" Padding="12,8" Background="#22FFFFFF" CornerRadius="3">
             <WrapPanel>
                 <TextBlock x:Name="UpdateBannerText" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="500" FontWeight="SemiBold" Margin="0,4,16,4" />
                 <styles:SHButtonSecondary x:Name="BannerInstallButton" Content="Install update" Click="OnInstallUpdate" Padding="10,4" Margin="0,2,6,2" />
@@ -44,7 +52,7 @@
                 <styles:SHButtonSecondary Content="Dismiss" Click="OnDismissUpdate" Padding="10,4" Margin="0,2,0,2" />
             </WrapPanel>
         </Border>
-        <styles:SHTabControl Grid.Row="1" x:Name="WorkspaceTabs">
+        <styles:SHTabControl Grid.Row="2" x:Name="WorkspaceTabs">
             <styles:SHTabItem Header="Main" x:Name="MainTab">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <Grid x:Name="MainWorkspaceGrid" Margin="16" SizeChanged="OnMainWorkspaceSizeChanged">
@@ -106,6 +114,7 @@
                                             <ComboBoxItem Content="Automatic (P R N D)" />
                                             <ComboBoxItem Content="H pattern, 6 gears, no reverse (truck)" />
                                             <ComboBoxItem Content="Handbrake (analog)" />
+                                            <ComboBoxItem Content="H pattern, 4 gears + R (classic rally)" />
                                         </ComboBox>
                                     </Grid>
                                     <ui:TitledSlider x:Name="VirtualSequentialPulse" Title="Sequential pulse length (ms)" Minimum="20" Maximum="400" TickFrequency="10" ShowResetButton="True" ResetValue="120" Visibility="{Binding IsSequential, Converter={StaticResource BoolToVis}}" Value="{Binding SeqPulseMs, Mode=TwoWay}" Margin="0,4,0,8" />
@@ -137,6 +146,13 @@
                                         <styles:SHButtonSecondary Click="OnAddBlankCarModelLine" Content="Add manually" Padding="8,3" ToolTip="Adds a blank line to the box above so you can type an id by hand" Margin="0,0,6,4" />
                                     </WrapPanel>
                                     <TextBlock x:Name="LastCarModelText" TextWrapping="Wrap" Opacity="0.7" Margin="0,0,0,4" />
+                                    <TextBlock x:Name="RecentVehiclesLabel" Text="Recently detected vehicles" FontWeight="SemiBold" Margin="0,6,0,3" />
+                                    <ComboBox x:Name="RecentVehiclesCombo" IsEditable="False" MinHeight="28" Margin="0,0,0,6" ToolTip="Vehicles SimHub has detected recently. This list is learned automatically." />
+                                    <TextBlock x:Name="VehicleTuneStatus" TextWrapping="Wrap" Opacity="0.8" Margin="0,0,0,5" />
+                                    <WrapPanel Margin="0,2,0,4">
+                                        <styles:SHButtonSecondary x:Name="SaveVehicleTuneButton" Click="OnSaveVehicleTune" Content="Save settings for this vehicle" Padding="8,3" Margin="0,0,6,4" />
+                                        <styles:SHButtonSecondary x:Name="ResetVehicleTuneButton" Click="OnResetVehicleTune" Content="Reset vehicle settings" Padding="8,3" Margin="0,0,6,4" />
+                                    </WrapPanel>
                                 </StackPanel>
                             </styles:SHExpander>
                             <styles:SHExpander Header="Sharing and button mapping" Margin="0,0,0,8">
@@ -170,6 +186,87 @@
                         </StackPanel>
                     </Grid>
                 </ScrollViewer>
+            </styles:SHTabItem>
+            <styles:SHTabItem Header="Garage" x:Name="GarageTab">
+                <Grid Margin="16">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <StackPanel Grid.Row="0" Margin="0,0,0,12">
+                        <TextBlock Text="MY GARAGE" FontSize="22" FontWeight="Bold" Margin="0,0,0,4" />
+                        <TextBlock Text="Vehicles detected by SimHub. Select a car to inspect its shifter profile and saved tuning." Opacity="0.75" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <Grid Grid.Row="1" Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="2*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="3*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="GarageSearchBox" Grid.Column="0" MinHeight="30" VerticalContentAlignment="Center" TextChanged="OnGarageSearchChanged" ToolTip="Search by vehicle or game" />
+                        <TextBlock x:Name="GarageCountText" Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right" Opacity="0.75" />
+                    </Grid>
+                    <Grid Grid.Row="2">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="2*" MinWidth="260" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="3*" MinWidth="300" />
+                        </Grid.ColumnDefinitions>
+                        <ListBox x:Name="GarageVehiclesList" Grid.Column="0" BorderThickness="0" Background="Transparent" SelectionChanged="OnGarageVehicleSelected" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Border BorderBrush="#44505C" BorderThickness="1" CornerRadius="5" Padding="8" Margin="0,0,0,7" Background="#0C000000">
+                                        <StackPanel>
+                                            <Grid Height="104" ClipToBounds="True" Background="#18232F">
+                                                <TextBlock Text="AB9 GARAGE" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="11" FontWeight="Bold" Opacity="0.35" />
+                                                <Image Source="{Binding VehicleImage}" Stretch="UniformToFill" />
+                                            </Grid>
+                                            <Grid Margin="0,7,0,0">
+                                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding CarModel}" FontWeight="SemiBold" FontSize="14" TextWrapping="Wrap" />
+                                                    <TextBlock Text="{Binding Game}" FontSize="11" Opacity="0.7" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                                    <TextBlock Text="{Binding ProfileLabel}" FontSize="11" Margin="0,5,0,0" />
+                                                </StackPanel>
+                                                <Border Grid.Column="1" CornerRadius="3" Padding="6,3" Background="#223A70A5" VerticalAlignment="Top">
+                                                    <TextBlock Text="{Binding StateLabel}" FontSize="10" />
+                                                </Border>
+                                            </Grid>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <Border Grid.Column="2" Padding="16" BorderBrush="#44505C" BorderThickness="1" CornerRadius="5" Background="#0C000000" VerticalAlignment="Top">
+                            <StackPanel>
+                                <TextBlock Text="VEHICLE DETAILS" FontSize="11" FontWeight="Bold" Opacity="0.7" />
+                                <Grid Height="170" Margin="0,8,0,4" Background="#18232F" ClipToBounds="True">
+                                    <TextBlock Text="AB9 GARAGE" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="13" FontWeight="Bold" Opacity="0.35" />
+                                    <Image x:Name="GarageSelectedImage" Stretch="UniformToFill" />
+                                </Grid>
+                                <WrapPanel Margin="0,0,0,8">
+                                    <styles:SHButtonSecondary x:Name="GarageChooseImageButton" Content="Choose photo" Click="OnGarageChooseImage" Padding="9,4" Margin="0,0,8,4" />
+                                    <styles:SHButtonSecondary x:Name="GarageRemoveImageButton" Content="Remove photo" Click="OnGarageRemoveImage" Padding="9,4" Margin="0,0,8,4" IsEnabled="False" />
+                                </WrapPanel>
+                                <TextBlock x:Name="GarageSelectedName" Text="Select a vehicle" FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,8,0,4" />
+                                <TextBlock x:Name="GarageSelectedGame" Opacity="0.7" TextWrapping="Wrap" Margin="0,0,0,14" />
+                                <Separator Margin="0,0,0,12" />
+                                <TextBlock Text="ASSOCIATED SHIFTER PROFILE" FontSize="10" FontWeight="Bold" Opacity="0.65" />
+                                <TextBlock x:Name="GarageSelectedProfile" FontSize="16" FontWeight="SemiBold" Margin="0,3,0,12" />
+                                <TextBlock Text="VEHICLE TUNING" FontSize="10" FontWeight="Bold" Opacity="0.65" />
+                                <TextBlock x:Name="GarageSelectedTune" TextWrapping="Wrap" Margin="0,3,0,12" />
+                                <TextBlock x:Name="GarageSelectedLastSeen" TextWrapping="Wrap" Opacity="0.65" Margin="0,0,0,12" />
+                                <TextBlock x:Name="GarageSelectedNotice" TextWrapping="Wrap" Foreground="#D9A441" Margin="0,0,0,8" />
+                                <WrapPanel>
+                                    <styles:SHButtonSecondary x:Name="GarageSaveButton" Content="Save current vehicle" Click="OnGarageSaveCurrent" Padding="10,5" Margin="0,0,8,6" />
+                                    <styles:SHButtonSecondary x:Name="GarageResetButton" Content="Reset current vehicle" Click="OnGarageResetCurrent" Padding="10,5" Margin="0,0,8,6" />
+                                </WrapPanel>
+                                <TextBlock Text="Saving and resetting are available only for the vehicle currently reported by the game. Selecting another car here is for inspection; it does not change the live shifter." FontSize="11" TextWrapping="Wrap" Opacity="0.65" Margin="0,8,0,0" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </Grid>
             </styles:SHTabItem>
             <styles:SHTabItem Header="Options" x:Name="OptionsTab">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
@@ -739,6 +836,13 @@
                                         <local:ScaledTitledSlider ShowResetButton="True" Style="{StaticResource ScaledTuningSlider}" Title="Sequential end stop (%)" RawStep="0.1" RawMinimum="0" RawMaximum="100" RawResetValue="90" RawValue="{Binding SeqStopForcePct, Mode=TwoWay}" x:Name="TuningSeqStopForcePct18" />
                                         <TextBlock TextWrapping="Wrap" Text="How firmly the lever stops after the shift click." Opacity="0.8" HorizontalAlignment="Left" MaxWidth="760" Margin="0,8,0,0" />
                                         <TextBlock TextWrapping="Wrap" Text="This saved setting is outside the usual adjustment range. It is kept as saved until you adjust this control." Opacity="0.8" HorizontalAlignment="Left" MaxWidth="760" Margin="0,8,0,0" Visibility="{Binding HasValueOutsideScale, ElementName=TuningSeqStopForcePct18, Converter={StaticResource BoolToVis}}" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource TuningSettingCard}">
+                                    <StackPanel>
+                                        <local:ScaledTitledSlider ShowResetButton="True" Style="{StaticResource ScaledTuningSlider}" Title="Sequential return spring (%)" RawStep="0.1" RawMinimum="0" RawMaximum="100" RawResetValue="72" RawValue="{Binding SeqReturnForcePct, Mode=TwoWay}" x:Name="TuningSeqReturnForcePct" />
+                                        <TextBlock TextWrapping="Wrap" Text="Controls the spring pulling the lever back to neutral, independently of the resistance while pushing through a shift. Increase for a stronger, more decisive return." Opacity="0.8" HorizontalAlignment="Left" MaxWidth="760" Margin="0,8,0,0" />
+                                        <TextBlock TextWrapping="Wrap" Text="This saved setting is outside the usual adjustment range. It is kept as saved until you adjust this control." Opacity="0.8" HorizontalAlignment="Left" MaxWidth="760" Margin="0,8,0,0" Visibility="{Binding HasValueOutsideScale, ElementName=TuningSeqReturnForcePct, Converter={StaticResource BoolToVis}}" />
                                     </StackPanel>
                                 </Border>
                             </StackPanel>

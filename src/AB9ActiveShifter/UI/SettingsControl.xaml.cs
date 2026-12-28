@@ -2,6 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Globalization;
+using System.IO;
+using System.Security.Cryptography;
+using System.Text;
 using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
@@ -9,6 +12,7 @@ using System.Windows.Data;
 using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using AB9ActiveShifter.Core;
 using AB9ActiveShifter.Device;
@@ -17,6 +21,21 @@ using SimHub.Plugins.UI;
 
 namespace AB9ActiveShifter.UI
 {
+    public sealed class GarageVehicleItem
+    {
+        public string Game { get; set; }
+        public string CarModel { get; set; }
+        public DateTime LastSeenUtc { get; set; }
+        public string ProfileName { get; set; }
+        public string ProfileLabel { get; set; }
+        public string StateLabel { get; set; }
+        public bool IsCurrent { get; set; }
+        public bool HasSavedTune { get; set; }
+        public ImageSource VehicleImage { get; set; }
+        public string VehicleImagePath { get; set; }
+        public string Key { get { return (Game ?? string.Empty) + "\n" + (CarModel ?? string.Empty); } }
+    }
+
     public partial class SettingsControl : UserControl
     {
         private readonly StatusModel _status = new StatusModel();
@@ -27,6 +46,7 @@ namespace AB9ActiveShifter.UI
         public SettingsControl()
         {
             InitializeComponent();
+            LanguageSelector.SelectedIndex = AB9Localization.IsFrench ? 1 : 0;
 
             _undoMenuItem.Click += OnUndoSlider;
             _sliderContextMenu.Items.Add(_undoMenuItem);
@@ -53,6 +73,9 @@ namespace AB9ActiveShifter.UI
         private object _boundEffectsProfile;
         private bool _refreshingProfiles;
         private bool _refreshingVJoy;
+        private bool _refreshingGarage;
+        private string _garageSignature = string.Empty;
+        private static readonly Dictionary<string, ImageSource> GarageImageCache = new Dictionary<string, ImageSource>(StringComparer.OrdinalIgnoreCase);
 
         // Slider undo and the modified-since-profile-opened marker. Built once from the
         // logical tree in the constructor - LogicalTreeHelper rather than VisualTreeHelper,
@@ -414,6 +437,71 @@ namespace AB9ActiveShifter.UI
             UpdateCalibrationSection();
         }
 
+        private void OnLanguageChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (IsLoaded)
+            {
+                AB9Localization.IsFrench = LanguageSelector.SelectedIndex == 1;
+                ApplyLanguage(AB9Localization.IsFrench);
+            }
+        }
+
+        private void ApplyLanguage(bool french)
+        {
+            TranslateTree(this, french);
+            _garageSignature = string.Empty;
+            if (_undoMenuItem != null)
+                _undoMenuItem.Header = AB9Localization.Translate("Undo to previous value", french);
+        }
+
+        private static void TranslateTree(DependencyObject parent, bool french)
+        {
+            if (parent == null) return;
+            TextBlock text = parent as TextBlock;
+            if (text != null && !BindingOperations.IsDataBound(text, TextBlock.TextProperty)
+                && text.ReadLocalValue(TextBlock.TextProperty) != DependencyProperty.UnsetValue)
+                text.Text = AB9Localization.Translate(text.Text, french);
+
+            TitledSlider slider = parent as TitledSlider;
+            if (slider != null && !string.IsNullOrEmpty(slider.Title))
+                slider.Title = AB9Localization.Translate(slider.Title, french);
+
+            ContentControl content = parent as ContentControl;
+            if (content != null && content.Content is string
+                && !BindingOperations.IsDataBound(content, ContentControl.ContentProperty))
+                content.Content = AB9Localization.Translate((string)content.Content, french);
+
+            HeaderedContentControl headered = parent as HeaderedContentControl;
+            if (headered != null && headered.Header is string)
+                headered.Header = AB9Localization.Translate((string)headered.Header, french);
+
+            FrameworkElement frameworkElement = parent as FrameworkElement;
+            if (frameworkElement != null)
+            {
+                if (frameworkElement.ToolTip is string)
+                    frameworkElement.ToolTip = AB9Localization.Translate((string)frameworkElement.ToolTip, french);
+
+                // SimHub's SHSection exposes its heading through a Title property rather
+                // than Header, so the original tree walker silently left section headings
+                // in English. Handle string Title properties without depending on the
+                // concrete SimHub control assembly/type.
+                PropertyInfo titleProperty = frameworkElement.GetType().GetProperty("Title");
+                if (titleProperty != null && titleProperty.CanRead && titleProperty.CanWrite
+                    && titleProperty.PropertyType == typeof(string))
+                {
+                    string title = titleProperty.GetValue(frameworkElement, null) as string;
+                    if (!string.IsNullOrEmpty(title))
+                        titleProperty.SetValue(frameworkElement, AB9Localization.Translate(title, french), null);
+                }
+            }
+
+            foreach (object child in System.Windows.LogicalTreeHelper.GetChildren(parent))
+            {
+                DependencyObject dependency = child as DependencyObject;
+                if (dependency != null) TranslateTree(dependency, french);
+            }
+        }
+
         private void OnLoaded(object sender, RoutedEventArgs e)
         {
             // SimHub keeps this control alive across page navigation: every leave fires
@@ -429,6 +517,8 @@ namespace AB9ActiveShifter.UI
             }
 
             AttachUpdates();
+            AB9Localization.IsFrench = LanguageSelector.SelectedIndex == 1;
+            ApplyLanguage(AB9Localization.IsFrench);
 
             BindActiveProfile();
             RefreshStatus();
@@ -603,6 +693,365 @@ namespace AB9ActiveShifter.UI
                 ? "Start a game so it can report a vehicle ID." : last;
 
             AddLastCarButton.IsEnabled = !string.IsNullOrEmpty(last);
+            RefreshRecentVehicles();
+            RefreshGarage();
+            if (VehicleTuneStatus != null)
+            {
+                bool saved = Plugin.VehicleTuneSaved;
+                bool dirty = Plugin.VehicleTuneDirty;
+                VehicleTuneStatus.Text = string.IsNullOrEmpty(last)
+                    ? (AB9Localization.IsFrench ? "Lance une session pour détecter les voitures." : "Start a session to detect vehicles.")
+                    : (AB9Localization.IsFrench
+                        ? (dirty ? "Modifications propres à cette voiture non enregistrées." : (saved ? "Réglages spécifiques enregistrés pour cette voiture." : "Cette voiture utilise les réglages du profil. Enregistre pour créer ses réglages spécifiques."))
+                        : (dirty ? "Unsaved changes for this vehicle." : (saved ? "Vehicle-specific settings are saved for this car." : "This car inherits the profile settings. Save to create its own tune.")));
+            }
+            if (SaveVehicleTuneButton != null) SaveVehicleTuneButton.IsEnabled = !string.IsNullOrEmpty(last);
+            if (ResetVehicleTuneButton != null) ResetVehicleTuneButton.IsEnabled = !string.IsNullOrEmpty(last) && (Plugin.VehicleTuneSaved || Plugin.VehicleTuneDirty);
+        }
+
+        private void RefreshRecentVehicles()
+        {
+            if (RecentVehiclesCombo == null || Plugin == null || Plugin.Store == null) return;
+            var labels = new System.Collections.Generic.List<string>();
+            if (Plugin.Store.RecentVehicles != null)
+            {
+                foreach (RecentVehicle vehicle in Plugin.Store.RecentVehicles)
+                {
+                    if (vehicle == null || string.IsNullOrWhiteSpace(vehicle.CarModel)) continue;
+                    labels.Add(vehicle.ToString());
+                }
+            }
+            bool same = labels.Count == RecentVehiclesCombo.Items.Count;
+            if (same)
+                for (int i = 0; i < labels.Count; i++)
+                    if (!string.Equals(labels[i], Convert.ToString(RecentVehiclesCombo.Items[i]), StringComparison.Ordinal)) { same = false; break; }
+            if (same) return;
+            string selected = RecentVehiclesCombo.SelectedItem as string;
+            RecentVehiclesCombo.Items.Clear();
+            foreach (string label in labels) RecentVehiclesCombo.Items.Add(label);
+            if (!string.IsNullOrEmpty(selected) && RecentVehiclesCombo.Items.Contains(selected))
+                RecentVehiclesCombo.SelectedItem = selected;
+            else if (RecentVehiclesCombo.Items.Count > 0) RecentVehiclesCombo.SelectedIndex = 0;
+        }
+
+        private string ResolveGarageProfileName(string game, string carModel, bool isCurrent)
+        {
+            ShifterProfile mapped = Plugin.Store.FindByCarModel(carModel);
+            if (mapped != null) return mapped.Name;
+            if (Plugin.Store.VehicleConfigurations != null)
+            {
+                foreach (VehicleConfiguration configuration in Plugin.Store.VehicleConfigurations)
+                {
+                    if (configuration != null
+                        && string.Equals(configuration.Game ?? string.Empty, game ?? string.Empty, StringComparison.OrdinalIgnoreCase)
+                        && string.Equals(configuration.CarModel ?? string.Empty, carModel ?? string.Empty, StringComparison.OrdinalIgnoreCase))
+                        return configuration.ProfileName ?? string.Empty;
+                }
+            }
+            ShifterProfile active = isCurrent ? Plugin.Store.FindActive() : null;
+            return active != null ? active.Name : string.Empty;
+        }
+
+        private void RefreshGarage()
+        {
+            if (GarageVehiclesList == null || Plugin == null || Plugin.Store == null) return;
+            var vehicles = new List<GarageVehicleItem>();
+            if (Plugin.Store.RecentVehicles != null)
+            {
+                foreach (RecentVehicle recent in Plugin.Store.RecentVehicles)
+                {
+                    if (recent == null || string.IsNullOrWhiteSpace(recent.CarModel)) continue;
+                    bool current = string.Equals(recent.CarModel, Plugin.LastCarModel, StringComparison.OrdinalIgnoreCase)
+                        && string.Equals(recent.Game ?? string.Empty, Plugin.CurrentGame ?? string.Empty, StringComparison.OrdinalIgnoreCase);
+                    string profileName = ResolveGarageProfileName(recent.Game, recent.CarModel, current);
+                    VehicleConfiguration tune = Plugin.Store.FindVehicleConfiguration(recent.Game, recent.CarModel, profileName);
+                    vehicles.Add(new GarageVehicleItem
+                    {
+                        Game = recent.Game ?? "",
+                        CarModel = recent.CarModel,
+                        LastSeenUtc = recent.LastSeenUtc,
+                        ProfileName = profileName,
+                        ProfileLabel = string.IsNullOrEmpty(profileName) ? AB9Localization.Translate("No profile associated", AB9Localization.IsFrench) : AB9Localization.Translate("Profile: ", AB9Localization.IsFrench) + profileName,
+                        StateLabel = AB9Localization.Translate(current ? "CURRENT" : (tune != null ? "TUNED" : "DETECTED"), AB9Localization.IsFrench),
+                        IsCurrent = current,
+                        HasSavedTune = tune != null,
+                        VehicleImage = LoadGarageImage(recent.ImagePath),
+                        VehicleImagePath = recent.ImagePath
+                    });
+                }
+            }
+            string signature = string.Join("|", vehicles.ConvertAll(v => v.Key + ":" + v.ProfileName + ":" + v.HasSavedTune + ":" + v.IsCurrent + ":" + v.LastSeenUtc.Ticks + ":" + (v.VehicleImagePath ?? string.Empty)));
+            if (!string.Equals(signature, _garageSignature, StringComparison.Ordinal))
+            {
+                string selectedKey = (GarageVehiclesList.SelectedItem as GarageVehicleItem)?.Key;
+                _garageSignature = signature;
+                ApplyGarageFilter(vehicles, selectedKey);
+            }
+            else if (GarageCountText != null)
+            {
+                GarageCountText.Text = vehicles.Count + AB9Localization.Translate(" vehicle(s) detected", AB9Localization.IsFrench);
+            }
+            RefreshGarageDetails();
+        }
+
+        private void ApplyGarageFilter(List<GarageVehicleItem> vehicles, string selectedKey)
+        {
+            if (GarageVehiclesList == null) return;
+            _refreshingGarage = true;
+            try
+            {
+                string query = GarageSearchBox != null ? (GarageSearchBox.Text ?? "").Trim() : "";
+                var filtered = vehicles.FindAll(v => string.IsNullOrEmpty(query)
+                    || v.CarModel.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0
+                    || (v.Game ?? "").IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0);
+                GarageVehiclesList.ItemsSource = filtered;
+                GarageCountText.Text = filtered.Count + AB9Localization.Translate(" / ", AB9Localization.IsFrench) + vehicles.Count + (AB9Localization.IsFrench ? " véhicule(s)" : " vehicle(s)");
+                GarageVehiclesList.SelectedItem = filtered.Find(v => string.Equals(v.Key, selectedKey, StringComparison.OrdinalIgnoreCase));
+                if (GarageVehiclesList.SelectedItem == null && filtered.Count > 0)
+                    GarageVehiclesList.SelectedIndex = 0;
+            }
+            finally { _refreshingGarage = false; }
+            RefreshGarageDetails();
+        }
+
+        private void OnGarageSearchChanged(object sender, TextChangedEventArgs e)
+        {
+            if (_refreshingGarage || Plugin == null || Plugin.Store == null) return;
+            var vehicles = new List<GarageVehicleItem>();
+            if (Plugin.Store.RecentVehicles != null)
+            {
+                foreach (RecentVehicle recent in Plugin.Store.RecentVehicles)
+                {
+                    if (recent == null || string.IsNullOrWhiteSpace(recent.CarModel)) continue;
+                    bool current = string.Equals(recent.CarModel, Plugin.LastCarModel, StringComparison.OrdinalIgnoreCase)
+                        && string.Equals(recent.Game ?? string.Empty, Plugin.CurrentGame ?? string.Empty, StringComparison.OrdinalIgnoreCase);
+                    string profileName = ResolveGarageProfileName(recent.Game, recent.CarModel, current);
+                    VehicleConfiguration tune = Plugin.Store.FindVehicleConfiguration(recent.Game, recent.CarModel, profileName);
+                    vehicles.Add(new GarageVehicleItem { Game = recent.Game ?? "", CarModel = recent.CarModel, LastSeenUtc = recent.LastSeenUtc, ProfileName = profileName,
+                        ProfileLabel = string.IsNullOrEmpty(profileName) ? AB9Localization.Translate("No profile associated", AB9Localization.IsFrench) : AB9Localization.Translate("Profile: ", AB9Localization.IsFrench) + profileName,
+                        StateLabel = AB9Localization.Translate(current ? "CURRENT" : (tune != null ? "TUNED" : "DETECTED"), AB9Localization.IsFrench), IsCurrent = current, HasSavedTune = tune != null,
+                        VehicleImage = LoadGarageImage(recent.ImagePath), VehicleImagePath = recent.ImagePath });
+                }
+            }
+            ApplyGarageFilter(vehicles, (GarageVehiclesList.SelectedItem as GarageVehicleItem)?.Key);
+        }
+
+        private void OnGarageVehicleSelected(object sender, SelectionChangedEventArgs e)
+        {
+            if (!_refreshingGarage) RefreshGarageDetails();
+        }
+
+        private void RefreshGarageDetails()
+        {
+            if (GarageSelectedName == null || Plugin == null || Plugin.Store == null) return;
+            GarageVehicleItem item = GarageVehiclesList != null ? GarageVehiclesList.SelectedItem as GarageVehicleItem : null;
+            if (item == null)
+            {
+                GarageSelectedName.Text = AB9Localization.Translate("Select a vehicle", AB9Localization.IsFrench);
+                GarageSelectedGame.Text = GarageSelectedProfile.Text = GarageSelectedTune.Text = GarageSelectedLastSeen.Text = "";
+                GarageSelectedNotice.Text = "";
+                GarageSelectedImage.Source = null;
+                GarageChooseImageButton.IsEnabled = GarageRemoveImageButton.IsEnabled = false;
+                GarageSaveButton.IsEnabled = GarageResetButton.IsEnabled = false;
+                return;
+            }
+            string profileName = ResolveGarageProfileName(item.Game, item.CarModel, item.IsCurrent);
+            VehicleConfiguration tune = Plugin.Store.FindVehicleConfiguration(item.Game, item.CarModel, profileName);
+            GarageSelectedName.Text = item.CarModel;
+            GarageSelectedGame.Text = item.Game;
+            RecentVehicle selectedVehicle = FindRecentVehicle(item.Game, item.CarModel);
+            GarageSelectedImage.Source = selectedVehicle == null ? null : LoadGarageImage(selectedVehicle.ImagePath);
+            GarageChooseImageButton.IsEnabled = true;
+            GarageRemoveImageButton.IsEnabled = selectedVehicle != null && !string.IsNullOrWhiteSpace(selectedVehicle.ImagePath);
+            GarageSelectedProfile.Text = string.IsNullOrEmpty(profileName) ? AB9Localization.Translate("No profile associated", AB9Localization.IsFrench) : profileName;
+            GarageSelectedTune.Text = tune != null
+                ? AB9Localization.Translate("Custom vehicle settings saved for this profile.", AB9Localization.IsFrench)
+                : AB9Localization.Translate("Uses the settings inherited from its associated profile.", AB9Localization.IsFrench);
+            GarageSelectedLastSeen.Text = item.LastSeenUtc == DateTime.MinValue ? "" : AB9Localization.Translate("Last detected: ", AB9Localization.IsFrench) + item.LastSeenUtc.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
+            bool current = string.Equals(item.CarModel, Plugin.LastCarModel, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(item.Game ?? string.Empty, Plugin.CurrentGame ?? string.Empty, StringComparison.OrdinalIgnoreCase);
+            GarageSelectedNotice.Text = AB9Localization.Translate(current ? "This is the vehicle currently reported by the game." : "Inspection only — this vehicle is not currently loaded.", AB9Localization.IsFrench);
+            GarageSaveButton.IsEnabled = current;
+            GarageResetButton.IsEnabled = current && (tune != null || Plugin.VehicleTuneDirty);
+        }
+
+        private RecentVehicle FindRecentVehicle(string game, string carModel)
+        {
+            if (Plugin == null || Plugin.Store == null || Plugin.Store.RecentVehicles == null) return null;
+            foreach (RecentVehicle vehicle in Plugin.Store.RecentVehicles)
+                if (vehicle != null
+                    && string.Equals(vehicle.Game ?? string.Empty, game ?? string.Empty, StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(vehicle.CarModel ?? string.Empty, carModel ?? string.Empty, StringComparison.OrdinalIgnoreCase))
+                    return vehicle;
+            return null;
+        }
+
+        private static ImageSource LoadGarageImage(string path)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(path) || !File.Exists(path)) return null;
+                FileInfo info = new FileInfo(path);
+                string cacheKey = info.FullName + "|" + info.LastWriteTimeUtc.Ticks.ToString(CultureInfo.InvariantCulture) + "|" + info.Length.ToString(CultureInfo.InvariantCulture);
+                lock (GarageImageCache)
+                {
+                    ImageSource cached;
+                    if (GarageImageCache.TryGetValue(cacheKey, out cached)) return cached;
+                }
+                BitmapImage image = new BitmapImage();
+                image.BeginInit();
+                image.CacheOption = BitmapCacheOption.OnLoad;
+                image.CreateOptions = BitmapCreateOptions.IgnoreImageCache;
+                image.DecodePixelWidth = 1200;
+                image.UriSource = new Uri(info.FullName, UriKind.Absolute);
+                image.EndInit();
+                image.Freeze();
+                lock (GarageImageCache)
+                {
+                    GarageImageCache[cacheKey] = image;
+                    if (GarageImageCache.Count > 120) GarageImageCache.Clear();
+                }
+                return image;
+            }
+            catch (Exception ex)
+            {
+                Log.Warn("Could not load a garage vehicle image: " + ex.Message);
+                return null;
+            }
+        }
+
+        private static string GarageImageFolder()
+        {
+            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "AB9ActiveShifter", "VehicleImages");
+        }
+
+        private static string GarageImageFileName(string game, string carModel, string extension)
+        {
+            string key = (game ?? string.Empty) + "\u001f" + (carModel ?? string.Empty);
+            using (SHA256 sha = SHA256.Create())
+            {
+                byte[] hash = sha.ComputeHash(Encoding.UTF8.GetBytes(key));
+                StringBuilder hex = new StringBuilder(hash.Length * 2);
+                foreach (byte value in hash) hex.Append(value.ToString("x2", CultureInfo.InvariantCulture));
+                return hex.ToString() + extension.ToLowerInvariant();
+            }
+        }
+
+        private void OnGarageChooseImage(object sender, RoutedEventArgs e)
+        {
+            GarageVehicleItem item = GarageVehiclesList != null ? GarageVehiclesList.SelectedItem as GarageVehicleItem : null;
+            if (item == null || Plugin == null || Plugin.Store == null) return;
+            Microsoft.Win32.OpenFileDialog dialog = new Microsoft.Win32.OpenFileDialog
+            {
+                Title = AB9Localization.IsFrench ? "Choisir une photo du véhicule" : "Choose a vehicle photo",
+                Filter = "Vehicle images (*.jpg;*.jpeg;*.png;*.bmp;*.gif)|*.jpg;*.jpeg;*.png;*.bmp;*.gif|All files (*.*)|*.*",
+                CheckFileExists = true,
+                Multiselect = false
+            };
+            if (dialog.ShowDialog() != true) return;
+
+            try
+            {
+                FileInfo source = new FileInfo(dialog.FileName);
+                string extension = source.Extension.ToLowerInvariant();
+                string[] allowed = { ".jpg", ".jpeg", ".png", ".bmp", ".gif" };
+                if (Array.IndexOf(allowed, extension) < 0) throw new InvalidOperationException(AB9Localization.IsFrench ? "Format d'image non pris en charge." : "Unsupported image format.");
+                if (source.Length <= 0 || source.Length > 15 * 1024 * 1024) throw new InvalidOperationException(AB9Localization.IsFrench ? "L'image doit faire moins de 15 Mo." : "The image must be smaller than 15 MB.");
+
+                string folder = GarageImageFolder();
+                Directory.CreateDirectory(folder);
+                string destination = Path.Combine(folder, GarageImageFileName(item.Game, item.CarModel, extension));
+                File.Copy(source.FullName, destination, true);
+
+                RecentVehicle vehicle = FindRecentVehicle(item.Game, item.CarModel);
+                if (vehicle == null)
+                {
+                    vehicle = new RecentVehicle { Game = item.Game, CarModel = item.CarModel, LastSeenUtc = DateTime.UtcNow };
+                    if (Plugin.Store.RecentVehicles == null) Plugin.Store.RecentVehicles = new List<RecentVehicle>();
+                    Plugin.Store.RecentVehicles.Add(vehicle);
+                }
+                string previousPath = vehicle.ImagePath;
+                vehicle.ImagePath = destination;
+                Plugin.SaveStore();
+                if (!string.IsNullOrWhiteSpace(previousPath) && !string.Equals(previousPath, destination, StringComparison.OrdinalIgnoreCase) && File.Exists(previousPath))
+                    File.Delete(previousPath);
+                _garageSignature = string.Empty;
+                RefreshGarage();
+                SelectGarageVehicle(item.Game, item.CarModel);
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Could not save garage vehicle image", ex);
+                MessageBox.Show((AB9Localization.IsFrench ? "Impossible d'enregistrer cette image.\n\n" : "Could not save this image.\n\n") + ex.Message,
+                    "AB9 Active Shifter", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+
+        private void OnGarageRemoveImage(object sender, RoutedEventArgs e)
+        {
+            GarageVehicleItem item = GarageVehiclesList != null ? GarageVehiclesList.SelectedItem as GarageVehicleItem : null;
+            if (item == null || Plugin == null || Plugin.Store == null) return;
+            RecentVehicle vehicle = FindRecentVehicle(item.Game, item.CarModel);
+            if (vehicle == null || string.IsNullOrWhiteSpace(vehicle.ImagePath)) return;
+            try
+            {
+                string path = vehicle.ImagePath;
+                vehicle.ImagePath = null;
+                Plugin.SaveStore();
+                if (File.Exists(path)) File.Delete(path);
+                _garageSignature = string.Empty;
+                RefreshGarage();
+                SelectGarageVehicle(item.Game, item.CarModel);
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Could not remove garage vehicle image", ex);
+                MessageBox.Show((AB9Localization.IsFrench ? "Impossible de supprimer cette image.\n\n" : "Could not remove this image.\n\n") + ex.Message,
+                    "AB9 Active Shifter", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+
+        private void SelectGarageVehicle(string game, string carModel)
+        {
+            if (GarageVehiclesList == null) return;
+            foreach (GarageVehicleItem candidate in GarageVehiclesList.Items)
+                if (string.Equals(candidate.Game ?? string.Empty, game ?? string.Empty, StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(candidate.CarModel ?? string.Empty, carModel ?? string.Empty, StringComparison.OrdinalIgnoreCase))
+                {
+                    GarageVehiclesList.SelectedItem = candidate;
+                    candidate.VehicleImage = LoadGarageImage((FindRecentVehicle(game, carModel) ?? new RecentVehicle()).ImagePath);
+                    GarageVehiclesList.Items.Refresh();
+                    break;
+                }
+        }
+
+        private void OnGarageSaveCurrent(object sender, RoutedEventArgs e)
+        {
+            GarageVehicleItem item = GarageVehiclesList != null ? GarageVehiclesList.SelectedItem as GarageVehicleItem : null;
+            if (item == null || !string.Equals(item.CarModel, Plugin.LastCarModel, StringComparison.OrdinalIgnoreCase)
+                || !string.Equals(item.Game ?? string.Empty, Plugin.CurrentGame ?? string.Empty, StringComparison.OrdinalIgnoreCase)) return;
+            if (Plugin.SaveVehicleSettings()) { _garageSignature = string.Empty; RefreshGarage(); RefreshLastCarModelButton(); }
+        }
+
+        private void OnGarageResetCurrent(object sender, RoutedEventArgs e)
+        {
+            GarageVehicleItem item = GarageVehiclesList != null ? GarageVehiclesList.SelectedItem as GarageVehicleItem : null;
+            if (item == null || !string.Equals(item.CarModel, Plugin.LastCarModel, StringComparison.OrdinalIgnoreCase)
+                || !string.Equals(item.Game ?? string.Empty, Plugin.CurrentGame ?? string.Empty, StringComparison.OrdinalIgnoreCase)) return;
+            if (Plugin.ResetVehicleSettings()) { _garageSignature = string.Empty; RefreshGarage(); RefreshLastCarModelButton(); }
+        }
+
+        private void OnSaveVehicleTune(object sender, RoutedEventArgs e)
+        {
+            if (Plugin == null || !Plugin.SaveVehicleSettings()) return;
+            RefreshLastCarModelButton();
+        }
+
+        private void OnResetVehicleTune(object sender, RoutedEventArgs e)
+        {
+            if (Plugin == null || !Plugin.ResetVehicleSettings()) return;
+            RefreshLastCarModelButton();
         }
 
         private void OnAddLastCarModel(object sender, RoutedEventArgs e)

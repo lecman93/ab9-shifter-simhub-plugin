@@ -96,6 +96,9 @@ namespace AB9ActiveShifter.Core
         /// </summary>
         public double SeqClickPct = 60;
 
+        /// <summary>Independent restoring spring strength on a sequential lever return stroke.</summary>
+        public double SeqReturnForcePct = 72;
+
         /// <summary>
         /// Distance from centre to each end of the PRND lane, in axis counts: P and D sit there
         /// and the other two positions divide the rest evenly.

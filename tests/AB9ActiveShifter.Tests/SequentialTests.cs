@@ -136,6 +136,23 @@ namespace AB9ActiveShifter.Tests
         }
 
         [Fact]
+        public void SequentialDetentHasMoreSupportThroughTheEarlyStrokeThanALinearSpring()
+        {
+            EngineConfig cfg = SeqConfig();
+            cfg.DetentResistPct = 100;
+            cfg.EngageDepth = 12000;
+            ForceComposer composer = new ForceComposer(cfg.BuildGeometry(), cfg);
+            int threshold = Center - cfg.EngageDepth;
+            int y = Center - threshold / 2;
+
+            int measured = Math.Abs(composer.ComposeSequential(Center, y).ConstantY);
+            int linearReference = (int)Math.Round(GateGeometry.ForceMax * 0.5);
+
+            Assert.True(measured > linearReference,
+                "The shaped sequential spring should provide more support than a linear spring halfway through the stroke.");
+        }
+
+        [Fact]
         public void SwitchingPatternsNotifiesTheLaneControlsWithoutCreatingANewTune()
         {
             var settings = new ShifterSettings();

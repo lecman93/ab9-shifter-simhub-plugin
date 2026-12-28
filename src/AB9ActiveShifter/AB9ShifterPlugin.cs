@@ -39,12 +39,26 @@ namespace AB9ActiveShifter
 
         /// <summary>Last car-model telemetry value seen, so auto-switch acts on a change, not every tick.</summary>
         private volatile string _lastCarModel;
+        private volatile string _pendingCarModel;
+        private volatile string _pendingGame;
+        private volatile string _currentGame;
+        private bool _vehicleContextActive;
+        private bool _vehicleTuneSaved;
+        private bool _vehicleTuneDirty;
+        private readonly System.Collections.Generic.Dictionary<string, ShifterSettings> _unsavedVehicleDrafts =
+            new System.Collections.Generic.Dictionary<string, ShifterSettings>(StringComparer.OrdinalIgnoreCase);
 
+        public bool VehicleTuneDirty { get { return _vehicleTuneDirty; } }
+        public string CurrentGame { get { return _currentGame; } }
+        public bool VehicleTuneSaved { get { return _vehicleTuneSaved; } }
+        public string CurrentVehicleLabel
+        {
+            get { return string.IsNullOrWhiteSpace(_lastCarModel) ? "No vehicle detected" :
+                (string.IsNullOrWhiteSpace(_currentGame) ? _lastCarModel : _lastCarModel + " — " + _currentGame); }
+        }
         /// <summary>
-        /// Whether the settings page is open. Only <see cref="DataUpdate"/> reads it, to decide
-        /// whether to look up the current car for a user who has not listed any yet - see the
-        /// gate there. Set from the UI thread, read from the data thread, one writer each way,
-        /// and a tick either side of the truth costs nothing.
+        /// Retained for compatibility with the settings page lifecycle. Vehicle discovery now
+        /// runs independently so the recent list is populated even when the page is closed.
         /// </summary>
         private volatile bool _watchingCarModel;
 
@@ -55,8 +69,7 @@ namespace AB9ActiveShifter
         }
 
         /// <summary>
-        /// The most recent car-model value seen, for the Setup tab's "add last used vehicle"
-        /// convenience button. Written from <see cref="DataUpdate"/> (SimHub's data thread), read
+        /// The most recent car-model value seen, for the Setup tab's vehicle association controls. Written from <see cref="DataUpdate"/> (SimHub's data thread), read
         /// from the UI thread - a single writer and a plain reference read/write needs no lock,
         /// and a stale read for a moment is harmless for a display value.
         /// </summary>
@@ -268,28 +281,27 @@ namespace AB9ActiveShifter
 
             StatusDataBase d = data.NewData;
 
-            // Gated, because the read below is a property-system lookup and a feature nobody has
-            // configured must not cost anything on SimHub's critical path - the custom-property
-            // effect further down is gated on its own enable flag for the same reason. Two ways
-            // through: some profile actually lists a car, or the settings page is open and its
-            // "add last used vehicle" button needs something to offer. The second matters because
-            // that button is how the first list gets populated, so gating on the list alone would
-            // leave a user who has none with no way to learn what their game calls the car.
-            //
-            // Past the gate this is a string compare, and the match and switch only run on a
-            // genuine change, marshalled off this thread. No locks, no file I/O, no touching the
-            // settings UI from here.
+            // Learn vehicle identities automatically so the settings page can offer a useful
+            // recent-vehicle list even before the user creates any vehicle-specific tune. The
+            // SimHub property lookup is kept here; all collection updates, profile resolution,
+            // persistence and settings rebinding are marshalled to the UI thread and occur only
+            // when the game or car identity changes.
             ProfileStore store = Store;
             try
             {
-                if (store != null && (store.AnyCarModels || _watchingCarModel))
+                if (store != null)
                 {
                     object rawCar = pluginManager.GetPropertyValue("DataCorePlugin.GameData.CarModel");
                     string carModel = rawCar == null ? null : Convert.ToString(rawCar, System.Globalization.CultureInfo.InvariantCulture);
-                    if (!string.IsNullOrEmpty(carModel) && carModel != _lastCarModel)
+                    string game = null;
+                    try { game = Convert.ToString(pluginManager.GetPropertyValue("DataCorePlugin.CurrentGame"), System.Globalization.CultureInfo.InvariantCulture); } catch { }
+                    if (!string.IsNullOrWhiteSpace(carModel) &&
+                        (!string.Equals(carModel, _pendingCarModel, StringComparison.Ordinal) ||
+                         !string.Equals(game ?? string.Empty, _pendingGame ?? string.Empty, StringComparison.Ordinal)))
                     {
-                        _lastCarModel = carModel;
-                        if (store.AnyCarModels) OnUiThread(() => TryAutoSwitchProfile(carModel));
+                        _pendingCarModel = carModel;
+                        _pendingGame = game;
+                        OnUiThread(() => HandleVehicleChanged(carModel, game));
                     }
                 }
             }
@@ -459,9 +471,14 @@ namespace AB9ActiveShifter
             }
             if (target == null || target.Settings == Settings) return;
             if (!CanActivateProfile(target)) return;
-            // Flush before detaching the outgoing settings, so a native edit made just before
-            // a hotkey switch still forks its preset and belongs to the outgoing profile.
+            // Flush the native editor before capturing the outgoing vehicle draft.
+            string nativeBeforeSwitch = Settings == null ? null : Settings.NativeEffectsJson;
             if (_nativeEffects != null) _nativeEffects.SaveIfChanged(true);
+            if (!string.Equals(nativeBeforeSwitch, Settings == null ? null : Settings.NativeEffectsJson, StringComparison.Ordinal))
+                _vehicleTuneDirty = true;
+            ShifterProfile outgoingProfile = Store.FindActive();
+            if (_vehicleTuneDirty && outgoingProfile != null && !string.IsNullOrWhiteSpace(_lastCarModel) && Settings != null)
+                _unsavedVehicleDrafts[VehicleDraftKey(_currentGame, _lastCarModel, outgoingProfile.Name)] = SettingsCloner.Clone(Settings);
 
             // Reserve the output pause before rebinding: the incoming virtual gate must not
             // run against the outgoing onboard tune. The session toggle remains the user's.
@@ -483,9 +500,14 @@ namespace AB9ActiveShifter
 
                 if (Settings != null) Settings.PropertyChanged -= OnSettingsChanged;
 
-                Settings = target.Settings;
-                Settings.PropertyChanged += OnSettingsChanged;
                 Store.ActiveProfile = target.Name;
+                Settings = CreateVehicleSettings(target, _currentGame, _lastCarModel);
+                _vehicleContextActive = !string.IsNullOrWhiteSpace(_lastCarModel);
+                _vehicleTuneSaved = Store.FindVehicleConfiguration(_currentGame, _lastCarModel, target.Name) != null;
+                _vehicleTuneDirty = _unsavedVehicleDrafts.ContainsKey(VehicleDraftKey(_currentGame, _lastCarModel, target.Name));
+                Settings.ApplyLiveSwitches(Store.SessionEnabled, Store.SessionFreeStick);
+                ProfileTransfer.CopyMachineFacts(Store.Machine, Settings);
+                Settings.PropertyChanged += OnSettingsChanged;
 
                 if (_nativeEffects != null) _nativeEffects.SelectProfile(Settings);
 
@@ -533,15 +555,132 @@ namespace AB9ActiveShifter
         /// change (see <see cref="DataUpdate"/>), so a profile picked by hand stands until the
         /// car itself changes again - it never fights a manual switch mid-session.
         /// </summary>
-        private void TryAutoSwitchProfile(string carModel)
+        private static string VehicleDraftKey(string game, string carModel, string profileName)
         {
-            if (Store == null) return;
+            return (game ?? string.Empty) + "\u001f" + (carModel ?? string.Empty) + "\u001f" + (profileName ?? string.Empty);
+        }
+
+        private ShifterSettings CreateVehicleSettings(ShifterProfile profile, string game, string carModel)
+        {
+            if (profile == null || profile.Settings == null) return new ShifterSettings();
+            string draftKey = VehicleDraftKey(game, carModel, profile.Name);
+            ShifterSettings draft;
+            if (_unsavedVehicleDrafts.TryGetValue(draftKey, out draft)) return SettingsCloner.Clone(draft);
+            ShifterSettings result = SettingsCloner.Clone(profile.Settings);
+            VehicleConfiguration saved = Store == null ? null : Store.FindVehicleConfiguration(game, carModel, profile.Name);
+            if (saved != null) SettingsCloner.CopyVehicleTuning(saved.Settings, result);
+            return result;
+        }
+
+        private void HandleVehicleChanged(string carModel, string game)
+        {
+            if (Store == null || string.IsNullOrWhiteSpace(carModel)) return;
+            if (string.Equals(carModel, _lastCarModel, StringComparison.Ordinal)
+                && string.Equals(game ?? string.Empty, _currentGame ?? string.Empty, StringComparison.Ordinal)) return;
+            string nativeBeforeSwitch = Settings == null ? null : Settings.NativeEffectsJson;
+            if (_nativeEffects != null) _nativeEffects.SaveIfChanged(true);
+            if (!string.Equals(nativeBeforeSwitch, Settings == null ? null : Settings.NativeEffectsJson, StringComparison.Ordinal))
+                _vehicleTuneDirty = true;
+            ShifterProfile outgoing = Store.FindActive();
+            if (_vehicleTuneDirty && outgoing != null && !string.IsNullOrWhiteSpace(_lastCarModel) && Settings != null)
+                _unsavedVehicleDrafts[VehicleDraftKey(_currentGame, _lastCarModel, outgoing.Name)] = SettingsCloner.Clone(Settings);
+            _vehicleTuneDirty = false;
+            _lastCarModel = carModel;
+            _currentGame = game;
+            if (Store.RecentVehicles == null) Store.RecentVehicles = new System.Collections.Generic.List<RecentVehicle>();
+            RecentVehicle previousVehicle = null;
+            foreach (RecentVehicle recent in Store.RecentVehicles)
+            {
+                if (recent != null
+                    && string.Equals(recent.Game ?? string.Empty, game ?? string.Empty, StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(recent.CarModel ?? string.Empty, carModel, StringComparison.OrdinalIgnoreCase))
+                {
+                    previousVehicle = recent;
+                    break;
+                }
+            }
+            Store.RecentVehicles.RemoveAll(v => v == null ||
+                (string.Equals(v.Game ?? string.Empty, game ?? string.Empty, StringComparison.OrdinalIgnoreCase) &&
+                 string.Equals(v.CarModel ?? string.Empty, carModel, StringComparison.OrdinalIgnoreCase)));
+            Store.RecentVehicles.Insert(0, new RecentVehicle
+            {
+                Game = game,
+                CarModel = carModel,
+                LastSeenUtc = DateTime.UtcNow,
+                ImagePath = previousVehicle == null ? null : previousVehicle.ImagePath
+            });
+            if (Store.RecentVehicles.Count > 60) Store.RecentVehicles.RemoveRange(60, Store.RecentVehicles.Count - 60);
 
             ShifterProfile match = Store.FindByCarModel(carModel);
             if (match != null && match.Name != Store.ActiveProfile)
             {
                 ActivateProfile(match.Name);
+                if (Store.ActiveProfile == match.Name) return;
             }
+            ApplyVehicleContext();
+            SaveStore();
+            RaiseProfileChanged();
+        }
+
+        private void ApplyVehicleContext()
+        {
+            if (Store == null) return;
+            ShifterProfile active = Store.FindActive();
+            if (active == null) return;
+            if (Settings != null) Settings.PropertyChanged -= OnSettingsChanged;
+            Settings = string.IsNullOrWhiteSpace(_lastCarModel) ? active.Settings : CreateVehicleSettings(active, _currentGame, _lastCarModel);
+            _vehicleContextActive = !string.IsNullOrWhiteSpace(_lastCarModel);
+            _vehicleTuneSaved = _vehicleContextActive && Store.FindVehicleConfiguration(_currentGame, _lastCarModel, active.Name) != null;
+            _vehicleTuneDirty = _vehicleContextActive && _unsavedVehicleDrafts.ContainsKey(VehicleDraftKey(_currentGame, _lastCarModel, active.Name));
+            Settings.ApplyLiveSwitches(Store.SessionEnabled, Store.SessionFreeStick);
+            ProfileTransfer.CopyMachineFacts(Store.Machine, Settings);
+            Settings.PropertyChanged += OnSettingsChanged;
+            if (_nativeEffects != null) _nativeEffects.SelectProfile(Settings);
+            PushSettingsToEngine();
+        }
+
+        /// <summary>Explicitly stores the live tune as an overlay for the detected vehicle and active gate profile.</summary>
+        public bool SaveVehicleSettings()
+        {
+            if (Store == null || Settings == null || string.IsNullOrWhiteSpace(_lastCarModel)) return false;
+            if (_nativeEffects != null) _nativeEffects.SaveIfChanged(true);
+            ShifterProfile active = Store.FindActive();
+            if (active == null) return false;
+            if (Store.VehicleConfigurations == null) Store.VehicleConfigurations = new System.Collections.Generic.List<VehicleConfiguration>();
+            VehicleConfiguration existing = Store.FindVehicleConfiguration(_currentGame, _lastCarModel, active.Name);
+            if (existing == null)
+            {
+                existing = new VehicleConfiguration { Game = _currentGame, CarModel = _lastCarModel, ProfileName = active.Name };
+                Store.VehicleConfigurations.Add(existing);
+            }
+            existing.Settings = SettingsCloner.Clone(active.Settings);
+            SettingsCloner.CopyVehicleTuning(Settings, existing.Settings);
+            ProfileTransfer.CopyMachineFacts(Store.Machine, existing.Settings);
+            _unsavedVehicleDrafts.Remove(VehicleDraftKey(_currentGame, _lastCarModel, active.Name));
+            _vehicleTuneSaved = true;
+            _vehicleTuneDirty = false;
+            SaveStore();
+            RaiseProfileChanged();
+            return true;
+        }
+
+        /// <summary>Removes the vehicle overlay and reloads values inherited from the active profile.</summary>
+        public bool ResetVehicleSettings()
+        {
+            if (Store == null || string.IsNullOrWhiteSpace(_lastCarModel)) return false;
+            ShifterProfile active = Store.FindActive();
+            if (active == null || Store.VehicleConfigurations == null) return false;
+            int removed = Store.VehicleConfigurations.RemoveAll(v => v != null &&
+                string.Equals(v.Game ?? string.Empty, _currentGame ?? string.Empty, StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(v.CarModel ?? string.Empty, _lastCarModel, StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(v.ProfileName ?? string.Empty, active.Name, StringComparison.OrdinalIgnoreCase));
+            _unsavedVehicleDrafts.Remove(VehicleDraftKey(_currentGame, _lastCarModel, active.Name));
+            if (removed == 0 && !_vehicleTuneDirty) return false;
+            _vehicleTuneDirty = false;
+            ApplyVehicleContext();
+            SaveStore();
+            RaiseProfileChanged();
+            return true;
         }
 
         /// <summary>Adds a copy of the current profile under the given name and makes it live.</summary>
@@ -603,7 +742,12 @@ namespace AB9ActiveShifter
 
             ShifterProfile next = Store.Profiles.Find(p => p != active && CanActivateProfile(p));
             if (next == null) return;
+            if (_vehicleTuneDirty && !string.IsNullOrWhiteSpace(_lastCarModel) && Settings != null)
+                _unsavedVehicleDrafts[VehicleDraftKey(_currentGame, _lastCarModel, active.Name)] = SettingsCloner.Clone(Settings);
+            _vehicleTuneDirty = false;
             Store.Profiles.Remove(active);
+            if (Store.VehicleConfigurations != null)
+                Store.VehicleConfigurations.RemoveAll(v => v != null && string.Equals(v.ProfileName, active.Name, StringComparison.OrdinalIgnoreCase));
             ActivateProfile(next.Name);
         }
 
@@ -621,7 +765,19 @@ namespace AB9ActiveShifter
             ShifterProfile active = Store.FindActive();
             if (active == null || active.Name == newName.Trim()) return;
 
-            active.Name = Store.UniqueName(newName);
+            string oldName = active.Name;
+            string renamed = Store.UniqueName(newName);
+            ShifterSettings draft;
+            string oldDraftKey = VehicleDraftKey(_currentGame, _lastCarModel, oldName);
+            if (_unsavedVehicleDrafts.TryGetValue(oldDraftKey, out draft))
+            {
+                _unsavedVehicleDrafts.Remove(oldDraftKey);
+                _unsavedVehicleDrafts[VehicleDraftKey(_currentGame, _lastCarModel, renamed)] = draft;
+            }
+            if (Store.VehicleConfigurations != null)
+                foreach (VehicleConfiguration vehicle in Store.VehicleConfigurations)
+                    if (vehicle != null && string.Equals(vehicle.ProfileName, oldName, StringComparison.OrdinalIgnoreCase)) vehicle.ProfileName = renamed;
+            active.Name = renamed;
             Store.ActiveProfile = active.Name;
             SaveStore();
             RaiseProfileChanged();
@@ -714,7 +870,25 @@ namespace AB9ActiveShifter
                     if (Store.Machine == null) Store.Machine = new ShifterSettings();
                     ProfileTransfer.CopyMachineFacts(Settings, Store.Machine);
                 }
+
+                // Geometry, pattern, gear mapping and lockout edits belong to the shared gate profile.
+                // Only the explicit feel/effects whitelist remains local to this vehicle overlay.
+                if (_vehicleContextActive && e != null && !string.IsNullOrEmpty(e.PropertyName)
+                    && !SettingsCloner.IsVehicleTuningProperty(e.PropertyName)
+                    && !ProfileTransfer.IsMachineFact(e.PropertyName))
+                {
+                    ShifterProfile activeProfile = Store.FindActive();
+                    if (activeProfile != null && activeProfile.Settings != null)
+                    {
+                        var property = typeof(ShifterSettings).GetProperty(e.PropertyName);
+                        if (property != null && property.CanRead && property.CanWrite)
+                            property.SetValue(activeProfile.Settings, property.GetValue(Settings, null), null);
+                    }
+                }
             }
+
+            if (_vehicleContextActive && e != null && SettingsCloner.IsVehicleTuningProperty(e.PropertyName))
+                _vehicleTuneDirty = true;
 
             ForkActivePresetIfTuned(e == null ? null : e.PropertyName);
             ScheduleNativeSettings(e == null ? null : e.PropertyName);
@@ -973,6 +1147,19 @@ namespace AB9ActiveShifter
 
         private void AttachProperties()
         {
+            // Stream Deck / Dashboard state. Names are intentionally plain scalar properties
+            // so they can be bound directly by SimHub dashboards.
+            this.AttachDelegate("ActiveProfileName", () => Store == null ? "" : (Store.ActiveProfile ?? ""));
+            // Explicit aliases make the active-profile value easy to find in SimHub's
+            // property picker; the original property remains for existing dashboards.
+            this.AttachDelegate("ActiveProfileDisplay", () => Store == null ? "" : (Store.ActiveProfile ?? ""));
+            this.AttachDelegate("ProfileName", () => Store == null ? "" : (Store.ActiveProfile ?? ""));
+            this.AttachDelegate("DashboardProfileName", () => Store == null ? "" : (Store.ActiveProfile ?? ""));
+            this.AttachDelegate("ActiveProfileIndex", () => ActiveProfileIndex());
+            this.AttachDelegate("ActiveProfileCount", () => Store == null || Store.Profiles == null ? 0 : Store.Profiles.Count);
+            this.AttachDelegate("ShifterEnabled", () => Settings != null && Settings.Enabled);
+            this.AttachDelegate("ActivePattern", () => Settings == null ? "" : Settings.Pattern.ToString());
+
             this.AttachDelegate("CurrentGear", () => Snapshot().GearLabel);
             this.AttachDelegate("GearIndex", () => Snapshot().Gear);
             this.AttachDelegate("InGear", () => Snapshot().Gear > 0);
@@ -1029,6 +1216,44 @@ namespace AB9ActiveShifter
                 });
             });
 
+            // Explicit idempotent actions are intended for Stream Deck multi-actions.
+            // Unlike Toggle, repeated Enable/Disable calls cannot desynchronise a two-state key.
+            this.AddAction("EnableShifter", (a, b) => OnUiThread(() =>
+            {
+                if (Settings == null || !GearOutputAvailable) return;
+                Settings.Enabled = true;
+                Log.Info("Shifter enabled by external action.");
+            }));
+
+            this.AddAction("DisableShifter", (a, b) => OnUiThread(() =>
+            {
+                CancelNativeResume();
+                if (Settings != null) Settings.Enabled = false;
+                Log.Info("Shifter disabled by external action.");
+            }));
+
+            // Refresh does not unload/reload the SimHub plugin. In native AB9 mode it re-reads
+            // firmware/input mode; virtual-device backends already reconnect automatically.
+            this.AddAction("RefreshShifter", (a, b) => OnUiThread(async () =>
+            {
+                try
+                {
+                    if (CurrentOperatingMode == OperatingMode.Ab9Native)
+                        await RefreshNativeAsync();
+                    else
+                        Log.Info("Refresh requested: virtual FFB/output backends use automatic reconnect.");
+                }
+                catch (Exception ex) { Log.Error("Shifter refresh failed", ex); }
+            }));
+
+            // Select a profile by its exact displayed name. Action argument is the profile name.
+            this.AddAction("SelectProfile", (a, b) =>
+            {
+                string requested = (b ?? "").Trim();
+                if (requested.Length == 0) return;
+                OnUiThread(() => ActivateProfile(requested));
+            });
+
             this.AddAction("ReleaseAllGears", (a, b) =>
             {
                 CancelNativeResume();
@@ -1065,6 +1290,14 @@ namespace AB9ActiveShifter
                 ShifterEngine engine = _engine;
                 if (engine != null) engine.SetLockoutReleased(true);
             });
+        }
+
+        private int ActiveProfileIndex()
+        {
+            if (Store == null || Store.Profiles == null) return 0;
+            for (int i = 0; i < Store.Profiles.Count; i++)
+                if (Store.Profiles[i] != null && Store.Profiles[i].Name == Store.ActiveProfile) return i + 1;
+            return 0;
         }
 
         private static EngineSnapshot Snapshot()

@@ -1,7 +1,7 @@
 # AB9 Active Shifter — working notes for agents
 
 A SimHub plugin that turns a **MOZA AB9 flight base** into an **H-pattern shifter** (7+R, 6+R with
-no 7th slot, 5+R, or a six-slot truck gate with no reverse), a **sequential lever**, or an
+no 7th slot, 5+R, 4+R classic rally, or a six-slot truck gate with no reverse), a **sequential lever**, or an
 **automatic's PRND selector**, or a **progressive analog handbrake**, selectable per named profile
 — with a **configurable lockout**: any
 adjacent gap or a single slot, one-way either way or both, push-through or held at full force
@@ -103,7 +103,7 @@ src/AB9ActiveShifter/
   ShifterSettings.cs       Persisted POCO (INotifyPropertyChanged) -> ToEngineConfig()
   ShifterProfiles.cs       ProfileStore (named settings + active + the rig's own facts), legacy
                            migration, cloning, the preset fork
-  DefaultProfiles.cs       The eleven presets every install carries, as deltas from bare defaults,
+  DefaultProfiles.cs       The twelve presets every install carries, as deltas from bare defaults,
                            plus the reserved name prefix that marks them (see "Shipped
                            profiles" below)
   DefaultProfiles.Effects.cs Shared balanced native Effects tree for the ten shifter presets
@@ -814,7 +814,7 @@ rolling copies in `_Backups\` beside it and restores the newest when the primary
 first-start test that only deletes the primary silently measures the old settings. See
 DEVELOPMENT.md for the command that clears both and the two log lines that prove it worked.
 
-**Shipped profiles.** The eleven tunes in `DefaultProfiles.cs` are **presets**: rebuilt by
+**Shipped profiles.** The twelve tunes in `DefaultProfiles.cs` are **presets**: rebuilt by
 `EnsurePresets` on *every* start, not just the first, so they are always present and always
 current. They are written as *deltas* from a bare `ShifterSettings`, so the tuning reads as
 tuning and a dial that gains a better default inherits it. This used to be a JSON file copied in

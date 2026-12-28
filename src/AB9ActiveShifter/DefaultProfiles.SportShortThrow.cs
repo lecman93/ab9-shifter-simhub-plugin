@@ -33,6 +33,11 @@ namespace AB9ActiveShifter
             ShifterSettings s = SportShortThrow();
             s.Pattern = GatePattern.H5R;
             s.PatternWidthPct = 40;
+            // The compact 5+R sport gate loads its virtual neutral/first wall more abruptly.
+            // Keep the static wall force, but give rebounds more energy loss and a little more
+            // wall friction; ForceComposer adds a smooth velocity brake only while moving.
+            s.WallYieldPct = 25;
+            s.WallFrictionPct = 12;
             s.ReleaseDepth = 26731;
             return s;
         }
