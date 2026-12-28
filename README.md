@@ -1,85 +1,248 @@
-# AB9 Active Shifter
+# AB9 Active Shifter — Fork communautaire
 
+**Fork communautaire du plugin AB9 Active Shifter pour SimHub**, avec des améliorations orientées simulation automobile : ressenti mécanique, stabilité du retour de force, profils par véhicule, Garage illustré et nouvelles grilles de boîte.
 
-## Stable 0.9 – Garage workspace
+> Projet indépendant, non affilié à MOZA, Simagic, SimHub ou vJoy. Il ne bénéficie d'aucun support officiel de ces sociétés.
 
-- Adds a dedicated Garage tab with a searchable list of vehicles recently detected by SimHub.
-- Shows the associated shifter profile, last detection, and whether vehicle-specific tuning is saved.
-- Selecting a non-current vehicle is inspection-only; it never changes the live shifter configuration.
-- Save/reset actions are enabled only for the vehicle currently reported by the same game.
-- Garage labels are included in the English/French UI dictionary.
-- Keeps the existing automatic profile switching and vehicle-tune storage model.
+## Présentation
 
-Build with: `dotnet build AB9ActiveShifter.sln -c Release -p:UseSimHubStubs=true`
+AB9 Active Shifter transforme une base à retour de force MOZA AB9 — ou un périphérique DirectInput FFB compatible — en commande de boîte configurable. Le levier peut reproduire une boîte en H, une boîte séquentielle, un sélecteur automatique PRND ou un frein à main analogique.
 
-[![CI](https://github.com/Gugic/ab9-shifter-simhub-plugin/actions/workflows/ci.yml/badge.svg)](https://github.com/Gugic/ab9-shifter-simhub-plugin/actions/workflows/ci.yml)
+Le retour de force génère les grilles, crans, résistances, butées et effets ressentis dans le levier. Les rapports sont transmis au jeu via **vJoy** ou **SimHub Control Mapper**. Le projet comprend également une sortie UDP Linux.
 
-A SimHub plugin that turns a force-feedback flight stick into an H-pattern shifter,
-sequential lever, automatic PRND selector or progressive analog handbrake. It renders the gate through force feedback
-and sends gears to games through **vJoy**, **SimHub Control Mapper** or a native **Linux UDP bridge**.
+Le travail de ce fork vise notamment à rendre l'utilisation de l'AB9 plus convaincante pour le rallye et les voitures de course, tout en facilitant le passage d'un véhicule ou d'un simulateur à l'autre.
 
-The **MOZA AB9** is the tested base, with onboard setup and base effects on firmware
-**1.1.5.2+**. Other DirectInput FFB sticks use the generic mode. Both virtual modes share
-the same profiles and tuning percentages.
+## Évolutions apportées par le fork
 
-**Unofficial, early software.** Not affiliated with MOZA, SimHub or vJoy. An AB9 can produce
-12 Nm; unexpected forces can injure you or damage equipment. Use at your own risk, start
-with low gain, and read the [full safety notice](docs/safety.md) before enabling forces.
+### 1. Ressenti de boîte séquentielle
 
-## Features
+Le comportement séquentiel a été retravaillé pour se rapprocher du fonctionnement d'une véritable commande séquentielle de compétition, avec comme référence de ressenti une boîte commerciale telle que la **Simagic Q1S**.
 
-- **Eight patterns:** 7+R, 6+R, 5+R, 4+R classic rally, a six-slot truck gate, sequential, automatic PRND and handbrake.
-- **Analog handbrake:** adjustable start/end positions, selectable resistance curves and damped return
-  to the chosen start, proportional vJoy or Linux joystick Z output and rear-wheel lock feedback through SimHub.
-  [Setup and tuning](docs/tuning.md#handbrake).
-- **Configurable gates:** adjust width, travel, slot mouths, walls, detents and neutral centring.
-- **Lockouts:** guard a gap or slot, in either direction, with push-through or hotkey release.
-- **Game feedback:** clutch grind and gear rejection, engine vibration, rev limiter, ABS,
-  traction control, road impacts and shift pulses through SimHub's effect editor.
-- **Optional float shifting:** rev-matched clutchless shifts across all H patterns, with
-  game targets, configured ratios or session learning. [Setup and limits](docs/usage.md#float-shifting).
-- **Profiles and vehicle tunes:** twelve presets, editable copies, import/export, hotkey cycling
-  and automatic profile selection by vehicle. SimHub-detected cars are kept in a recent-vehicle
-  list, with optional per-car feel/effect overrides saved explicitly; gate geometry and hardware
-  calibration remain shared by the profile/rig.
-- **One-time setup:** AB9 preparation, measured polarity and output configuration; Main then
-  brings together the profile picker, live gate and Geometry, Feel and Effects editors.
-- **Flexible rig controls:** onboard AB9 or generic DirectInput base effects, a mode for using
-  MOZA's firmware H-pattern shifter, pedal input, hotkeys and diagnostic traces.
+Les réglages mécaniques sont séparés afin de pouvoir affiner le comportement indépendamment :
 
-## Quickstart
+- **Résistance avant engagement** : effort nécessaire avant que le changement de rapport soit reconnu.
+- **Clic / impulsion de passage** : sensation franche au moment où le rapport est engagé.
+- **Maintien dans le cran** : résistance ressentie une fois le passage effectué.
+- **Butée de fin de course** : limite mécanique simulée après le déclenchement.
+- **Ressort de retour** : rappel du levier vers sa position neutre.
+- **Inertie** : masse ressentie pendant le déplacement, réglable séparément.
 
-You need **SimHub**, **.NET Framework 4.8**, a DirectInput FFB stick, and either **vJoy** or
-**SimHub Control Mapper** for gear output. On Linux, see the [Linux guide](docs/linux-virtual-controller.md).
+Un profil séquentiel « stiff / short » est fourni comme point de départ. Il utilise notamment un clic marqué, une butée ferme, un rappel réglable et une petite quantité d'inertie pour éviter un levier trop léger.
 
-1. **Install.** Download the zip from the [latest release](https://github.com/Gugic/ab9-shifter-simhub-plugin/releases/latest).
-   Close SimHub, copy `AB9ActiveShifter.dll` into `C:\Program Files (x86)\SimHub\`, then restart.
-   Enable **AB9 Active Shifter** under **Settings → Plugins** and open **AB9 Shifter**.
-2. **Prepare the base.** In Setup, choose **Moza AB9** and click **Prepare base** after closing
-   Cockpit, Pit House and AZOM's AB9 connection. For **Generic FFB stick**, follow its manual
-   checklist and set the device identity. [Mode and preparation details](docs/setup.md#2-choose-the-mode-and-prepare-the-base).
-3. **Choose output.** Select a direct vJoy device with **14 buttons**, or configure Control Mapper
-   and assign its gear roles. Handbrake needs direct vJoy with **Z axis** enabled; capture its
-   start/end in Options. [Output instructions](docs/setup.md#3-choose-how-gears-reach-the-game).
-4. **Measure polarity.** Bring the lever near the centre, release it, click **Measure polarity**,
-   and wait for all four probes to succeed. Then click **Finish setup**. Leave the 10% cap in place if measurement
-   is inconclusive. [Calibration walkthrough](docs/setup.md#4-measure-polarity-and-finish-setup).
-5. **Try a profile.** Fresh installs select **7+R lockout (short throw, stiff, sport)**. On Main,
-   pick a preset, check **Feel → Overall gain** and start low. Turn on
-   **Shifter enabled**, bind the selected output in your game and check every gear.
-   [Bindings and checks](docs/setup.md#6-bind-and-check-the-game-output).
+**À préciser :** le rapprochement avec une Q1S est un objectif de ressenti, pas une reproduction exacte de sa mécanique. Les sensations dépendent du montage, des réglages, du firmware et de la base utilisée. L'affinage des rapports et du comportement séquentiel reste un axe de développement pour les prochaines versions.
 
-These docs follow current `main`; Control Mapper output, float shifting and the updated mode
-labels are newer than v0.14.0, which uses direct vJoy output.
+### 2. Réduction des emballements et oscillations
 
-For screenshots and the full walkthrough, see the **[setup guide](docs/setup.md)**.
-For everyday controls, see **[usage](docs/usage.md)**, **[tuning](docs/tuning.md)** and
-**[troubleshooting](docs/troubleshooting.md)**. The **[documentation index](docs/README.md)**
-also covers native AB9 configuration and development.
+Des corrections ont été apportées au calcul des forces afin de limiter les oscillations qui pouvaient apparaître lorsqu'on poussait fortement le levier contre une paroi ou une butée.
 
-MIT — [license](LICENSE) · [notices and attribution](NOTICE.md).
+Le travail comprend notamment :
 
+- amortissement dynamique lié à la vitesse du levier ;
+- amortissement appliqué uniquement lorsque le levier est en mouvement, afin de préserver la force statique lorsqu'on maintient volontairement une paroi ;
+- limitation de l'énergie restituée lors du rebond contre les parois ;
+- transitions plus progressives pour éviter qu'une butée ne renvoie le levier avec une force excessive ;
+- protection contre les réactions instables lors des sollicitations répétées.
 
-## H4R classic rally pattern
+Le freinage dynamique est nul sous un seuil de vitesse d'environ **4 000 counts/s**. Il monte ensuite progressivement et reste plafonné : jusqu'à **25 %** sur l'axe X et **18 %** sur l'axe Y dans les limites prévues par le moteur de forces.
 
-The H4R pattern adds a classic four-forward-speed plus reverse layout. Its default gate is arranged as 1/2 in the left column, 3/4 in the centre column, and reverse in the outer rear slot. The remaining outer slot is intentionally empty. Use the existing column/slot mirroring controls if the car's reverse position is on the opposite side. Reverse is emitted on the shared button 8; forward gears use buttons 1–4. A dedicated `(Preset) 4+R classic rally` profile is included.
+L'objectif est de calmer les emballements sans simplement rendre toute la boîte molle. Ces protections ne remplacent pas un réglage prudent du gain et des forces.
+
+### 3. Interface bilingue français / anglais
+
+L'interface du plugin propose désormais :
+
+- **English** ;
+- **Français**.
+
+La localisation couvre les pages de réglages, les catégories, les paramètres mécaniques, les profils et les commandes de l'interface. L'anglais reste la langue source du dictionnaire de traduction.
+
+### 4. Profils et réglages spécifiques à chaque véhicule
+
+Le fonctionnement par véhicule a été enrichi pour éviter d'avoir à refaire les réglages à chaque changement de voiture.
+
+Le système distingue trois niveaux :
+
+1. **Profil de boîte** : type de grille, géométrie, rapports, verrouillages et comportement de base.
+2. **Réglages propres au véhicule** : sensations et effets pouvant varier d'une voiture à l'autre.
+3. **Réglages communs du matériel** : calibration et paramètres qui doivent rester cohérents pour le cockpit.
+
+Fonctionnement :
+
+- SimHub détecte le jeu et le véhicule à partir de ses données de télémétrie.
+- Le plugin mémorise les véhicules récemment détectés.
+- Un profil peut être associé à un véhicule.
+- Si une configuration spécifique existe, ses réglages sont chargés automatiquement ; sinon, le véhicule hérite des réglages du profil actif.
+- L'enregistrement des réglages par véhicule est volontaire : il faut utiliser l'action de sauvegarde.
+- La réinitialisation d'un véhicule supprime sa personnalisation et restaure l'héritage du profil.
+- Les modifications non enregistrées sont conservées temporairement en mémoire lors des changements de véhicule ou de profil, pour éviter de les perdre pendant une session.
+
+Les réglages spécifiques au véhicule ne remplacent pas la géométrie de grille ni la calibration matérielle communes au profil et au cockpit.
+
+### 5. Garage avec photos des véhicules
+
+Un onglet **Garage** permet de parcourir les véhicules reconnus par SimHub. Il comprend :
+
+- une liste des véhicules récemment détectés ;
+- une recherche par nom de véhicule ou par jeu ;
+- l'indication du véhicule actuellement utilisé ;
+- l'indication de la présence ou non d'un réglage personnalisé ;
+- une fiche détaillée avec le profil associé et l'état des réglages ;
+- la possibilité d'associer une photo locale à chaque véhicule ;
+- les commandes pour choisir ou supprimer une photo ;
+- les commandes de sauvegarde et de réinitialisation des réglages du véhicule courant.
+
+La sélection d'un autre véhicule dans le Garage sert à consulter sa fiche : elle ne change pas la configuration active du levier. La sauvegarde et la réinitialisation des réglages sont réservées au véhicule actuellement détecté par le jeu.
+
+#### Images : formats, taille et stockage
+
+Formats acceptés : **JPG, JPEG, PNG, BMP et GIF**.
+
+Taille maximale du fichier : **15 Mo**.
+
+Aucune dimension en pixels obligatoire n'est imposée par le plugin. Pour un affichage propre dans les cartes, une photo paysage d'environ **1200 × 675 pixels (16:9)** est conseillée. Les images remplissent leur zone d'affichage : une partie de la photo peut donc être recadrée selon le format de la carte ou de la fiche.
+
+Les photos sont copiées dans le dossier local du plugin, et non simplement référencées à leur emplacement d'origine :
+
+```text
+%LOCALAPPDATA%\AB9ActiveShifter\VehicleImages
+```
+
+L'association utilise le couple **jeu + identifiant/modèle du véhicule**. Cela évite de confondre deux voitures portant le même nom dans deux simulateurs différents. Le nom de fichier est généré à partir d'une empreinte de cette identité.
+
+Les photos restent disponibles après fermeture de SimHub, même si le fichier original a été déplacé ou supprimé. Elles ne sont pas téléchargées depuis Internet : l'utilisateur choisit ses propres images.
+
+### 6. Nouvelle grille H 4+R pour les voitures anciennes
+
+Ajout d'une véritable grille **H4R** destinée notamment aux voitures de rallye historiques et anciennes, par exemple les Escort Mk1/Mk2 ou Alpine A110.
+
+Il s'agit bien d'une boîte quatre rapports avant + marche arrière, et non d'une grille 6+R dont les cinquième et sixième rapports seraient simplement désactivés.
+
+Disposition par défaut :
+
+- première et deuxième à gauche ;
+- troisième et quatrième au centre ;
+- marche arrière dans l'emplacement extérieur arrière ;
+- emplacement extérieur restant vide.
+
+La disposition peut être adaptée avec les options de miroir des colonnes et des emplacements pour correspondre aux différentes positions de marche arrière selon les véhicules.
+
+Mappage de sortie par défaut :
+
+- rapports 1 à 4 : boutons 1 à 4 ;
+- marche arrière : bouton 8.
+
+Un profil prédéfini **4+R classic rally** est inclus.
+
+### 7. Actions SimHub et pilotage via Stream Deck
+
+Plusieurs actions SimHub sont disponibles pour piloter le plugin depuis un Stream Deck, un bouton de volant, un raccourci ou une automatisation.
+
+| Action SimHub | Fonction |
+|---|---|
+| `EnableShifter` | Active le shifter. |
+| `DisableShifter` | Désactive le shifter. |
+| `ToggleShifterFFB` | Inverse l'état actif/inactif. |
+| `RefreshShifter` | Actualise la connexion native AB9 et relit son mode/firmware. En mode virtuel, les périphériques se reconnectent automatiquement. |
+| `NextProfile` | Passe au profil suivant. |
+| `PreviousProfile` | Revient au profil précédent. |
+| `SelectProfile` | Sélectionne un profil par son nom exact, fourni comme argument de l'action. |
+| `ReleaseAllGears` | Action de sécurité : libère les rapports, déclenche l'arrêt d'urgence et désactive le shifter. |
+| `ToggleLockout` | Active ou libère le verrouillage configuré. |
+| `EngageLockout` | Engage le verrouillage. |
+| `ReleaseLockout` | Libère le verrouillage. |
+
+`EnableShifter` et `DisableShifter` sont des actions explicites et répétables : contrairement à un simple toggle, plusieurs appels successifs ne risquent pas de désynchroniser l'état d'un bouton Stream Deck.
+
+Exemple de scénario d'automatisation :
+
+1. désactiver le shifter avec `DisableShifter` ;
+2. lancer un simulateur de vol et le logiciel MOZA nécessaire ;
+3. fermer le simulateur de vol ;
+4. fermer le logiciel MOZA ;
+5. appeler `RefreshShifter` ;
+6. réactiver le shifter avec `EnableShifter`.
+
+Le plugin SimHub reste chargé pendant cette séquence : il n'est pas nécessaire de le décharger puis de le recharger.
+
+### 8. DLL compagnon : overlay de changement de rapport
+
+Le workflow comprend également une **DLL compagnon distincte**, destinée à l'overlay de changement de rapport. Elle complète le plugin principal en affichant visuellement les changements de rapport.
+
+Cette DLL est un composant séparé du plugin AB9 Active Shifter : elle doit être distribuée et installée séparément si elle est utilisée. **Elle n'est pas incluse dans le projet principal présenté dans ce dépôt à la version 0.10.** Son nom de fichier, son dépôt et ses instructions d'installation doivent être documentés avec ses propres sources.
+
+## Fonctions héritées du projet d'origine
+
+Le fork conserve également les fonctions principales du plugin :
+
+- plusieurs grilles H (7+R, 6+R, 5+R et variantes), séquentiel et PRND ;
+- frein à main analogique avec courbes de résistance et retour amorti ;
+- largeur de grille, course, ouvertures de créneaux, parois, crans et centrage neutre configurables ;
+- verrouillages de rapports et de zones ;
+- effets de télémétrie : vibrations moteur, limiteur, ABS, antipatinage, impacts de route, embrayage et refus de rapport ;
+- passage de rapport sans embrayage avec synchronisation du régime (*float shifting*), selon les données disponibles ;
+- profils prédéfinis, profils personnalisés et import/export ;
+- sortie des rapports par vJoy ou SimHub Control Mapper ;
+- mode natif AB9 et mode DirectInput FFB générique ;
+- outils de calibration, diagnostics et traces.
+
+## Installation
+
+Le plugin principal est compilé sous forme de DLL **.NET Framework 4.8**.
+
+1. Fermer SimHub.
+2. Copier `AB9ActiveShifter.dll` dans le dossier d'installation de SimHub, généralement :
+
+   ```text
+   C:\Program Files (x86)\SimHub\
+   ```
+
+3. Redémarrer SimHub.
+4. Activer **AB9 Active Shifter** dans **Settings → Plugins**.
+5. Ouvrir la page de configuration **AB9 Shifter**.
+6. Effectuer la préparation de la base, choisir la sortie des rapports et vérifier chaque rapport à faible puissance avant utilisation.
+
+Les dépendances de sortie (par exemple vJoy ou SimHub Control Mapper) doivent être configurées selon le mode choisi. Se reporter aux guides du dépôt pour les étapes détaillées.
+
+## Compilation depuis les sources
+
+Prérequis : Windows, .NET SDK compatible avec le projet, assemblies de référence .NET Framework 4.8 et SimHub pour une compilation contre les véritables assemblies SimHub. Les stubs fournis permettent de compiler sans installation SimHub.
+
+Compilation avec les stubs :
+
+```powershell
+dotnet build AB9ActiveShifter.sln -c Release -p:UseSimHubStubs=true
+```
+
+Tests :
+
+```powershell
+dotnet test tests/AB9ActiveShifter.Tests
+```
+
+Pour une compilation liée à une installation SimHub, définir `SimHubDir` selon les instructions du projet et compiler avec `UseSimHubStubs=false`.
+
+## État du développement
+
+La version documentée ici correspond à la base de travail **Stable 0.10**.
+
+Les évolutions déjà intégrées comprennent notamment le Garage illustré, la gestion des réglages par véhicule, la localisation française, la grille H4R et les protections contre les oscillations.
+
+Les prochaines améliorations envisagées portent sur le réalisme mécanique des rapports et l'affinage du comportement séquentiel. Le travail de comparaison avec une boîte séquentielle commerciale comme la Simagic Q1S doit donc être considéré comme un objectif progressif, et non comme une fonctionnalité terminée.
+
+## Sécurité
+
+Une base MOZA AB9 peut développer jusqu'à **12 Nm**. Un réglage incorrect ou un comportement inattendu peut provoquer des blessures ou endommager le matériel.
+
+- Commencer avec un gain faible.
+- Garder les mains et les doigts hors des zones de pincement.
+- Tester les changements de profil et les actions d'automatisation à faible puissance.
+- Vérifier le comportement des butées, du retour au neutre et des verrouillages avant toute utilisation intensive.
+- Utiliser l'arrêt d'urgence ou couper les forces en cas de comportement anormal.
+
+Utilisation à vos risques. Lire également la documentation de sécurité du projet d'origine.
+
+## Remerciements et attribution
+
+Ce dépôt est un fork du projet original **[ab9-shifter-simhub-plugin](https://github.com/Gugic/ab9-shifter-simhub-plugin)**. Merci aux auteurs et contributeurs du projet d'origine pour leur travail.
+
+Conserver les fichiers de licence, notices et attributions du dépôt amont. Consulter `LICENSE` et `NOTICE.md` avant redistribution.
