@@ -291,6 +291,16 @@ namespace AB9ActiveShifter.Tests
             Assert.Equal("", s.PedalDeviceId);
         }
 
+
+
+
+        [Fact]
+        public void SequentialV2IsNoLongerShippedAsADefaultPreset()
+        {
+            ProfileStore store = DefaultProfiles.Create();
+            Assert.DoesNotContain(store.Profiles, p => p.Name == DefaultProfiles.Preset(DefaultProfiles.SequentialV2Name));
+        }
+
         [Theory]
         [InlineData(DefaultProfiles.SequentialName)]
         [InlineData(DefaultProfiles.PrndName)]

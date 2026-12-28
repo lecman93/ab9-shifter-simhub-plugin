@@ -98,6 +98,7 @@ namespace AB9ActiveShifter.Core
         /// <summary>Which way the firing stroke was travelling: -1 toward low y, +1 toward high.</summary>
         private int _seqClickSign;
 
+
         private readonly int _dampingForce;
         private readonly double _dampingPerCount;
 
@@ -785,6 +786,7 @@ namespace AB9ActiveShifter.Core
             // Fwd is low y; the restoring push is toward +y, and vice versa.
             return dir == ShiftDir.Fwd ? force : -force;
         }
+
 
         /// <summary>
         /// Sideways free space in sequential, PRND and handbrake. The plan view reads this same answer;
@@ -1744,7 +1746,11 @@ namespace AB9ActiveShifter.Core
         /// </summary>
         public int StrokeForceAt(ShiftDir direction, int y, bool muted, Column column = Column.None)
         {
-            if (_cfg.Pattern == GatePattern.Sequential) return SequentialSpring(y, y >= GateGeometry.AxisCenter ? 2000 : -2000);
+            if (_cfg.Pattern == GatePattern.Sequential)
+            {
+                int previewSpeed = 2000;
+                return SequentialSpring(y, y >= GateGeometry.AxisCenter ? previewSpeed : -previewSpeed);
+            }
             if (_cfg.Pattern == GatePattern.Prnd) return PrndLaneForce(y);
             return SlotForceAt(direction, y, muted, column);
         }

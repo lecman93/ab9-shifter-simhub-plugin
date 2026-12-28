@@ -83,13 +83,14 @@ namespace AB9ActiveShifter
         public const string FourRallyName = "4+R classic rally";
         public const string SequentialName = "Sequential";
         public const string SequentialStiffShortName = "Sequential (stiff, short)";
+        public const string SequentialV2Name = "Sequential V2 (dogbox)";
         public const string PrndName = "Automatic (PRND)";
         public const string TruckName = "Truck 6-gear (low-range lockout)";
         public const string HandbrakeName = "Handbrake (progressive)";
 
         private static readonly string[] BareNames =
         {
-            SevenRName, ShortThrowName, SportShortThrowName, FiveRName, FiveRSportShortThrowName, FiveRWideName, FourRallyName, SequentialName, SequentialStiffShortName, PrndName,
+            SevenRName, ShortThrowName, SportShortThrowName, FiveRName, FiveRSportShortThrowName, FiveRWideName, FourRallyName, SequentialName, SequentialStiffShortName, SequentialV2Name, PrndName,
             TruckName, HandbrakeName
         };
 

@@ -63,6 +63,20 @@ namespace AB9ActiveShifter.Tests
 
         // ---------------------------------------------------------------- gate walls
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
         [Fact]
         public void SequentialReturnSpringIsIndependentFromEntryResistance()
         {

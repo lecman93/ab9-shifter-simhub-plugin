@@ -218,9 +218,9 @@
                                 <DataTemplate>
                                     <Border BorderBrush="#44505C" BorderThickness="1" CornerRadius="5" Padding="8" Margin="0,0,0,7" Background="#0C000000">
                                         <StackPanel>
-                                            <Grid Height="104" ClipToBounds="True" Background="#18232F">
+                                            <Grid MinHeight="104" MaxHeight="190" ClipToBounds="True" Background="#18232F">
                                                 <TextBlock Text="AB9 GARAGE" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="11" FontWeight="Bold" Opacity="0.35" />
-                                                <Image Source="{Binding VehicleImage}" Stretch="UniformToFill" />
+                                                <Image Source="{Binding VehicleImage}" Stretch="Uniform" HorizontalAlignment="Stretch" VerticalAlignment="Center" />
                                             </Grid>
                                             <Grid Margin="0,7,0,0">
                                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
@@ -241,9 +241,9 @@
                         <Border Grid.Column="2" Padding="16" BorderBrush="#44505C" BorderThickness="1" CornerRadius="5" Background="#0C000000" VerticalAlignment="Top">
                             <StackPanel>
                                 <TextBlock Text="VEHICLE DETAILS" FontSize="11" FontWeight="Bold" Opacity="0.7" />
-                                <Grid Height="170" Margin="0,8,0,4" Background="#18232F" ClipToBounds="True">
+                                <Grid MinHeight="170" MaxHeight="280" Margin="0,8,0,4" Background="#18232F" ClipToBounds="True">
                                     <TextBlock Text="AB9 GARAGE" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="13" FontWeight="Bold" Opacity="0.35" />
-                                    <Image x:Name="GarageSelectedImage" Stretch="UniformToFill" />
+                                    <Image x:Name="GarageSelectedImage" Stretch="Uniform" HorizontalAlignment="Stretch" VerticalAlignment="Center" />
                                 </Grid>
                                 <WrapPanel Margin="0,0,0,8">
                                     <styles:SHButtonSecondary x:Name="GarageChooseImageButton" Content="Choose photo" Click="OnGarageChooseImage" Padding="9,4" Margin="0,0,8,4" />
