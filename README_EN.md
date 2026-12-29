@@ -1,4 +1,187 @@
-# AB9 Active Shifter — Community Fork
+# AB9 Active Shifter — SimHub
+
+Community plugin for using the **MOZA AB9** as an active shifter in SimHub. It provides sequential and H-pattern gearbox behaviour, with configurable profiles for different shift-gate layouts.
+
+**Version: 0.31.4**
+
+## Features
+
+- Sequential and H-pattern shifter modes.
+- Selectable and persistent tuning profiles.
+- Automatic profile selection for vehicles detected by SimHub.
+- Vehicle management through the plugin's **Garage** tab.
+- Per-vehicle tuning configurations.
+- English and French interface.
+- Stream Deck commands for shifter and profile management.
+- Optional companion overlay, when included in the distribution.
+
+## H-pattern gates
+
+### 4+R Sport — New in 0.31.4
+
+A new **4+R Sport** preset has been added, based on the 5+R Sport tuning.
+
+- H4R layout: gears 1/2 on the left, 3/4 in the centre, reverse on the right.
+- Compact Sport gate width and guidance.
+- Feel settings adapted to the 4+R layout.
+- The classic 4+R preset remains available.
+
+### 5+R Sport
+
+- Compact gate.
+- Narrower shift lanes.
+- Tuned guidance for sporty driving.
+- Different resistance for gear engagement and disengagement.
+
+### 6+R
+
+- Dedicated six-speed plus reverse mapping.
+- Matching gate geometry.
+- Specific reverse-lockout handling.
+
+## H-pattern behaviour
+
+H-pattern feel combines several distinct elements:
+
+- Lane guidance.
+- Progressive gate-wall resistance.
+- Damping and rebound absorption.
+- Lateral centring while in neutral, where enabled by the preset.
+- Different engagement and disengagement resistance on Sport gates.
+- Reverse-lockout logic based on speed and direction, where enabled by the preset.
+
+The reverse lockout is intended to prevent accidental reverse selection while moving forward.
+
+Configured thresholds:
+- Activation above 20 km/h.
+- Release below 15 km/h.
+- Also released while reversing.
+
+Missing or stale telemetry must not keep the lockout engaged.
+
+## Sequential shifter
+
+The stable version retains the standard sequential mode.
+
+**Sequential V2 has been removed** and is no longer included in this version's presets.
+
+The shift impulse has been adjusted to make the mechanical click more noticeable during gameplay, without intentionally changing the base travel or spring.
+
+Sequential tuning remains independent from H-pattern changes.
+
+## Garage — Assigning profiles to vehicles
+
+The **Garage** tab lets you assign a profile to a vehicle that has already been detected by SimHub.
+
+1. Open the Garage tab.
+2. Select a vehicle.
+3. Choose the desired profile.
+4. Click **Assign Profile**.
+
+Two situations are supported:
+
+- **Currently loaded vehicle:** the profile is assigned and applied immediately, provided the plugin is available.
+- **Previously detected but not currently loaded vehicle:** the association is saved and the profile will be applied the next time that vehicle is detected.
+
+A vehicle should only be associated with one profile. Assigning it to another profile moves it from its previous association.
+
+Per-vehicle custom tuning remains managed separately.
+
+### Garage fix — 0.31.4
+
+Fixed an issue that prevented profile assignment from the Garage.
+
+The profile list was being rebuilt during every periodic UI refresh, which could clear the selected profile before it was saved.
+
+Changes:
+- The profile list is rebuilt only when the available profiles change.
+- The selected profile is preserved during periodic refreshes.
+- The Assign Profile button can be enabled after selecting a profile.
+- The Garage view is refreshed after the assignment.
+
+**Limitation:** a vehicle must have been detected by SimHub at least once to appear in the Garage.
+
+## Change log
+
+### Version 0.31.4
+
+- Added the **4+R Sport** preset, based on 5+R Sport tuning with an H4R gear mapping.
+- Kept the classic 4+R preset.
+- Fixed Garage profile selection.
+- Preserved the selected profile during periodic refreshes.
+- Refresh the Garage after assigning a profile.
+
+### Version 0.31.3
+
+- Added manual vehicle-to-profile assignment from the Garage.
+- Immediately applies the profile when the selected vehicle is currently loaded and the plugin is available.
+- Saves the association for the next detection when the vehicle is not currently loaded.
+- Moves a vehicle from its previous profile when assigning it to another one.
+
+### Version 0.31.2
+
+- Tuned the sequential shift click to make it more noticeable in-game.
+- Improved the 5+R Sport and 6+R presets.
+- Added directional response on Sport gates: firmer engagement and easier disengagement.
+- Adjusted reverse-lockout behaviour.
+- Corrected lockout placement so it does not interfere with higher gears supported by the selected mapping.
+- Removed Sequential V2 from presets and reserved names.
+
+## Installation
+
+### Manual installation
+
+1. Close SimHub.
+2. Back up the currently installed DLL.
+3. Copy `AB9ActiveShifter.dll` into the SimHub installation folder, usually:
+
+   `C:\Program Files (x86)\SimHub\`
+
+4. Restart SimHub.
+5. Enable **AB9 Active Shifter** in SimHub if required.
+
+If a companion overlay DLL is included, installing it is optional.
+
+### PowerShell installer
+
+If the repository contains `install.ps1`:
+
+1. Close SimHub.
+2. Open PowerShell in the repository folder.
+3. Run:
+
+   `.\install.ps1`
+
+4. Follow the prompts. The installer may offer to install the companion overlay if it is present.
+
+## Building from source
+
+Requirements:
+- Windows.
+- A .NET SDK compatible with the solution.
+- SimHub installed for integration testing.
+
+From the repository root:
+
+```powershell
+dotnet build AB9ActiveShifter.sln -c Release -p:UseSimHubStubs=true
+dotnet test tests/AB9ActiveShifter.Tests
+```
+
+Building with `UseSimHubStubs=true` does not replace real testing inside SimHub with the AB9 hardware.
+
+## Notes and troubleshooting
+
+- Close SimHub before replacing the DLL.
+- Keep a backup of the previous DLL so you can roll back.
+- If a vehicle does not appear in the Garage, first check that SimHub has detected it.
+- If a profile switch is refused for the currently loaded vehicle, check that the plugin is not busy and that the AB9 base is available.
+- Test new presets at low force before increasing the output.
+- This project does not modify the official SimHub Motion plugin.
+
+## Disclaimer
+
+Unofficial community project. It is not developed, endorsed or supported by MOZA Racing or SimHub. Use at your own risk.# AB9 Active Shifter — Community Fork
 
 [![FR](https://img.shields.io/badge/FR-Fran%C3%A7ais-555555?style=flat)](README.md) [![EN](https://img.shields.io/badge/EN-English-0055A4?style=flat)](README_EN.md)
 

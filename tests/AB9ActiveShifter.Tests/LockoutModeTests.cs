@@ -27,6 +27,7 @@ namespace AB9ActiveShifter.Tests
                 OverallGainPct = 100,
                 PolarityConfirmed = true,
                 LockoutGapDirection = direction,
+                LockoutPlacement = LockoutPlacement.Gap3,
                 LockoutMode = mode,
                 ChannelGuideForcePct = 0,
                 ChannelWallForcePct = 0,
@@ -151,7 +152,8 @@ namespace AB9ActiveShifter.Tests
             {
                 OverallGainPct = 100,
                 PolarityConfirmed = true,
-                LockoutGapDirection = LockoutGapDirection.Both
+                LockoutGapDirection = LockoutGapDirection.Both,
+                LockoutPlacement = LockoutPlacement.Gap3
             };
 
             int bound = (int)Math.Ceiling(

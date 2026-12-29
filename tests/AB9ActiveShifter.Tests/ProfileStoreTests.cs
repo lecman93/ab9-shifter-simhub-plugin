@@ -74,6 +74,30 @@ namespace AB9ActiveShifter.Tests
         }
 
         [Fact]
+        public void AssignCarModelMovesVehicleToExactlyOneProfile()
+        {
+            ProfileStore store = StoreWith(
+                new ShifterProfile { Name = "5+R", Settings = new ShifterSettings(), CarModels = new List<string> { "car_a", "car_b" } },
+                new ShifterProfile { Name = "6+R", Settings = new ShifterSettings(), CarModels = new List<string> { "CAR_A" } });
+
+            Assert.True(store.AssignCarModel("Car_A", "6+R"));
+
+            Assert.DoesNotContain("car_a", store.Profiles[0].CarModels);
+            Assert.Contains("car_b", store.Profiles[0].CarModels);
+            Assert.Single(store.Profiles[1].CarModels);
+            Assert.Equal("Car_A", store.Profiles[1].CarModels[0]);
+            Assert.Equal("6+R", store.FindByCarModel("car_a").Name);
+        }
+
+        [Fact]
+        public void AssignCarModelRejectsUnknownProfileAndEmptyVehicle()
+        {
+            ProfileStore store = StoreWith(new ShifterProfile { Name = "5+R", Settings = new ShifterSettings() });
+            Assert.False(store.AssignCarModel("car_a", "missing"));
+            Assert.False(store.AssignCarModel(" ", "5+R"));
+        }
+
+        [Fact]
         public void AnyCarModelsIsFalseUntilSomeoneOptsIn()
         {
             // The gate that keeps the car-model lookup off SimHub's telemetry path for everyone

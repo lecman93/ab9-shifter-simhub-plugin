@@ -29,6 +29,7 @@ namespace AB9ActiveShifter.Core
         private readonly object _deviceLock = new object();
         private readonly object _configLock = new object();
         private readonly FloatShiftConfigTracker _floatConfigTracker = new FloatShiftConfigTracker();
+        private readonly ReverseLockoutSpeedGate _reverseLockoutSpeedGate = new ReverseLockoutSpeedGate();
 
         private Thread _thread;
         private volatile bool _running;
@@ -790,6 +791,19 @@ namespace AB9ActiveShifter.Core
                     // reads the machine BEFORE this tick's update - last tick's target, the
                     // grind's own one-millisecond-stale pattern. It can only ever block a new
                     // latch; a gear already held stays held whatever the gate does.
+                    // Reverse protection is a slot-local mechanism, never a lateral gate.
+                    // It is enabled only with fresh telemetry in a forward gear, using 20/15
+                    // km/h hysteresis. Unknown or stale telemetry fails open rather than
+                    // trapping the lever behind a force whose speed context is no longer known.
+                    bool reverseSlotConfigured = _geometry.LockoutIsSlot
+                        && _geometry.GearFor(_geometry.LockoutSlotColumn, _geometry.LockoutSlotDir)
+                            == GateGeometry.ReverseGearNumber;
+                    bool reverseSlotActive = _reverseLockoutSpeedGate.Update(
+                        reverseSlotConfigured, telemetry, telemetryAge);
+                    // Non-reverse slot lockouts remain governed by their own profile settings;
+                    // only the R slot is subject to the vehicle-speed interlock.
+                    _composer.SetSlotLockoutActive(!reverseSlotConfigured || reverseSlotActive);
+
                     bool lockoutReleased = _lockoutReleased;
                     bool refused = _composer.LockoutRefusesEngage(_stateMachine.Column, _stateMachine.Direction);
 

@@ -80,18 +80,18 @@ namespace AB9ActiveShifter.Core
         public double SeqStopForcePct = 90;
 
         /// <summary>
-        /// The click's kick: a 25 ms burst of force fired the instant a sequential shift
+        /// The click's kick: a 28 ms burst of force fired the instant a sequential shift
         /// registers, in the direction of the stroke, as a percentage of full scale. This is
         /// the mechanism's stored energy letting go - the dogs dropping in - and it is
         /// rendered in TIME, not in space, deliberately. A spatial over-centre (force
         /// reversing past the threshold) was already rejected for the lockout because it
         /// refunds a flick, and here it has a worse failure: a lever released inside an
         /// over-centre pocket is pulled deeper, and a sequential lever must always come home
-        /// to re-arm. A time-keyed burst cannot hold the lever anywhere - 25 ms later it is
+        /// to re-arm. A time-keyed burst cannot hold the lever anywhere - 28 ms later it is
         /// gone whatever the hand did - so the spring profile stays everywhere-restoring.
         /// It joins the composition beside the telemetry carrier, after the yield and the
         /// attack: the kick assists the stroke by definition, so the absorber would eat it,
-        /// and a 15 ms attack would blunt most of a 25 ms hit. Scaled by the effective gain,
+        /// and a 15 ms attack would blunt most of a 28 ms hit. Scaled by the effective gain,
         /// the 10% polarity cap included, and clamped with everything else.
         /// </summary>
         public double SeqClickPct = 60;
@@ -444,8 +444,9 @@ namespace AB9ActiveShifter.Core
         public double LockoutForcePct = 70;
 
         /// <summary>
-        /// Half-width of the lockout gate. The lockout is a dot on the neutral channel, not a
-        /// zone: the walls own the rest of the box, so it only needs to guard the crossing into
+        /// Half-width of a lateral gap lockout. Slot lockouts do not use this setting. A gap
+        /// lockout is a dot on the neutral channel, not a zone: the walls own the rest of the box,
+        /// so it only needs to guard the crossing into
         /// the guarded column. Flat force across the band, free travel beyond. The width is
         /// also the gate's energy budget - force times band is the toll a flick must pay to get
         /// through - so if fast slams still sneak past, widen this or raise the force.
@@ -457,9 +458,9 @@ namespace AB9ActiveShifter.Core
         public int LockoutHalfWidth = 2200;
 
         /// <summary>
-        /// Where the lockout lives. The default reproduces what every pattern has always
-        /// shipped - 7+R and 6+R guard their last gap, the rest have none - so a saved
-        /// configuration that predates the dial behaves exactly as it always did.
+        /// Where the lockout lives. PatternDefault guards the reverse slot when this H pattern
+        /// has one; a six-speed H with no reverse has no default lockout. Gap lockouts remain
+        /// explicit choices, including the truck's low-range gate.
         /// </summary>
         public LockoutPlacement LockoutPlacement = LockoutPlacement.PatternDefault;
 

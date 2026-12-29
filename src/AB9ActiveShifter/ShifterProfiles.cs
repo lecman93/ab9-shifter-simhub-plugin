@@ -300,6 +300,27 @@ namespace AB9ActiveShifter
             return null;
         }
 
+        /// <summary>Assigns a detected vehicle to exactly one profile for automatic switching.</summary>
+        public bool AssignCarModel(string carModel, string profileName)
+        {
+            if (string.IsNullOrWhiteSpace(carModel) || Profiles == null) return false;
+            ShifterProfile target = null;
+            foreach (ShifterProfile profile in Profiles)
+                if (profile != null && profile.Settings != null &&
+                    string.Equals(profile.Name, profileName, StringComparison.Ordinal))
+                { target = profile; break; }
+            if (target == null) return false;
+
+            foreach (ShifterProfile profile in Profiles)
+            {
+                if (profile == null) continue;
+                if (profile.CarModels == null) profile.CarModels = new List<string>();
+                profile.CarModels.RemoveAll(model => string.Equals(model, carModel, StringComparison.OrdinalIgnoreCase));
+            }
+            target.CarModels.Add(carModel);
+            return true;
+        }
+
         public bool NameTaken(string name)
         {
             if (Profiles == null) return false;

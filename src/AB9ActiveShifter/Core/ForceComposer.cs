@@ -55,6 +55,7 @@ namespace AB9ActiveShifter.Core
         private readonly int _barrierForce;
         private readonly int _lockoutForce;
         private readonly int _homeSpringForce;
+        private bool _slotLockoutActive = true;
 
         private readonly int _detentResistMax;
         private readonly int _detentPullMax;
@@ -89,8 +90,17 @@ namespace AB9ActiveShifter.Core
         private readonly PrndLane _lane;
 
         /// <summary>How long the sequential click's kick lasts, in milliseconds.</summary>
-        private const double SeqClickMs = 18.0;
-        private const double SeqClickPeakMs = 3.0;
+        private const double SeqClickMs = 28.0;
+        private const double SeqClickPeakMs = 6.0;
+
+        // H-pattern engagement is intentionally directional on the compact ACR gates.
+        // The hand must overcome a firmer entry face, while the seated hold gives up more
+        // readily on the way back out. This is a velocity-keyed change to the detent only:
+        // it is zero at rest, cannot create a force by itself, and does not alter the walls.
+        private const double HSlotEntryResistanceBoost = 0.30;
+        private const double HSlotExitHoldReduction = 0.45;
+        private const int HSlotMotionDeadband = 800;
+        private const int HSlotMotionBlend = 4200;
 
         /// <summary>Milliseconds left of the kick fired by the last sequential shift.</summary>
         private double _seqClickLeftMs;
@@ -346,6 +356,35 @@ namespace AB9ActiveShifter.Core
         /// <summary>Peak force of the gate walls in DirectInput units, for the UI.</summary>
         public int WallForce { get { return _channelWallForce; } }
 
+        /// <summary>
+        /// Enables the configured single-slot lockout. The engine uses this for the reverse
+        /// gear's forward-speed interlock; direct composer users and visualisers retain the
+        /// configured behaviour until the engine explicitly gates it.
+        /// </summary>
+        public void SetSlotLockoutActive(bool active)
+        {
+            bool wasActive = _slotLockoutActive;
+            _slotLockoutActive = active;
+            if (!active)
+            {
+                _lockoutQuiet = true;
+                _lockoutHoldFire = false;
+                _lockoutSeen = false;
+                _lastLockoutReleased = false;
+                _lockoutPermittedSide = 0;
+            }
+            else if (!wasActive)
+            {
+                // Arm synchronously before the engine asks LockoutRefusesEngage this tick.
+                // StepLockout will set hold-fire if the lever is already sitting in the slot.
+                _lockoutQuiet = false;
+                _lockoutHoldFire = false;
+                _lockoutSeen = false;
+                _lastLockoutReleased = false;
+                _lockoutPermittedSide = 0;
+            }
+        }
+
         private static int Force(double percent, double gain)
         {
             return (int)Math.Round(GateGeometry.ForceMax * GateGeometry.Clamp(percent, 0, 100) / 100.0 * gain);
@@ -407,7 +446,7 @@ namespace AB9ActiveShifter.Core
 
             ForceFrame frame = state == GateState.Neutral
                 ? ComposeNeutral(x, y)
-                : ComposeInColumn(column, direction, x, y, muteDetent, grindWallScale);
+                : ComposeInColumn(column, direction, x, y, vy, muteDetent, grindWallScale);
 
             // The slot detent is the one force not shaped in time: the snick is a deliberate
             // transient, over in a few milliseconds by design, and it has to arrive whole to
@@ -441,7 +480,7 @@ namespace AB9ActiveShifter.Core
         /// lever onto the end-stop wall, and the two together are the thunk. The kick is
         /// time-keyed rather than a spatial over-centre because a sequential lever must
         /// always come home to re-arm: a pocket in the spring profile could hold a released
-        /// lever, a 25 ms burst cannot. It joins beside the telemetry carrier, after the
+        /// lever, a 28 ms burst cannot. It joins beside the telemetry carrier, after the
         /// yield and the attack - it assists motion by definition, so the absorber would eat
         /// it, and the attack would blunt most of it.
         /// </summary>
@@ -472,7 +511,7 @@ namespace AB9ActiveShifter.Core
             {
                 double elapsed = SeqClickMs - _seqClickLeftMs;
                 // A short, firm mechanical strike followed by a quick tail. The former
-                // 25 ms linear fade felt more like a soft buzz than a gear dog engaging.
+                // 18 ms short pulse felt more like a soft buzz than a gear dog engaging.
                 double envelope = elapsed <= SeqClickPeakMs
                     ? 1.0
                     : GateGeometry.Clamp((SeqClickMs - elapsed) / (SeqClickMs - SeqClickPeakMs), 0.0, 1.0);
@@ -1318,6 +1357,13 @@ namespace AB9ActiveShifter.Core
         {
             if (_geo.LockoutIsSlot)
             {
+                if (!_slotLockoutActive)
+                {
+                    _lockoutQuiet = true;
+                    _lockoutHoldFire = false;
+                    _lockoutSeen = false;
+                    return;
+                }
                 StepArming(_cfg.LockoutMode, released, SlotLockoutClearAt(x, y));
                 return;
             }
@@ -1420,6 +1466,7 @@ namespace AB9ActiveShifter.Core
         /// </summary>
         public bool LockoutRefusesEngage(Column column, ShiftDir direction)
         {
+            if (_geo.LockoutIsSlot && !_slotLockoutActive) return false;
             if (_cfg.LockoutMode == LockoutMode.PushThrough) return false;
             if (_lockoutQuiet) return false;
             if (column == Column.None || direction == ShiftDir.None) return false;
@@ -1442,10 +1489,10 @@ namespace AB9ActiveShifter.Core
         }
 
         /// <summary>
-        /// The humps, the lockout gate, and the neutral home spring, all faded out with depth. A
-        /// plate has its gate cut into the tunnel, not into the slots, so below the channel the
-        /// slot walls own the lateral axis alone. Applied in every state, like the guide, because
-        /// anything indexed on the state machine puts the step back.
+        /// The humps and gap lockout fade out with depth. The neutral home spring shares that
+        /// fade in the neutral channel only; it is deliberately omitted once a gear column owns
+        /// the lever. A plate has its gate cut into the tunnel, not into the slots, so below the
+        /// channel the slot walls own the lateral axis alone.
         ///
         /// Public alongside LateralGuide for the Feel tab's Sliding Across The Gate
         /// visualization - the two together are exactly ComposeNeutral's own ConstantX.
@@ -1462,10 +1509,17 @@ namespace AB9ActiveShifter.Core
         /// </summary>
         public int BarrierForceIn(int x, int y, int lockoutSide)
         {
+            return BarrierForceIn(x, y, lockoutSide, true);
+        }
+
+        private int BarrierForceIn(int x, int y, int lockoutSide, bool includeHomeSpring)
+        {
             double faded = 1.0 - _geo.SlotConfinementFactor(y);
             if (faded <= 0.0) return 0;
 
-            return (int)Math.Round((BarrierForceAt(x, lockoutSide) + HomeSpringAt(x)) * faded);
+            int force = BarrierForceAt(x, lockoutSide);
+            if (includeHomeSpring) force += HomeSpringAt(x);
+            return (int)Math.Round(force * faded);
         }
 
         /// <summary>
@@ -1528,7 +1582,7 @@ namespace AB9ActiveShifter.Core
             return f;
         }
 
-        private ForceFrame ComposeInColumn(Column column, ShiftDir direction, int x, int y, bool muteDetent, double grindWallScale)
+        private ForceFrame ComposeInColumn(Column column, ShiftDir direction, int x, int y, int vy, bool muteDetent, double grindWallScale)
         {
             ForceFrame f = new ForceFrame
             {
@@ -1536,16 +1590,20 @@ namespace AB9ActiveShifter.Core
                 SpringY = SpringPreset.Off
             };
 
-            // Laterally, exactly what the tunnel gets - the same expression, from the same guide
-            // column, with the same barriers faded by the same depth. The latched column is
-            // deliberately not consulted: while it was, this branch and the tunnel's disagreed by
+            // Laterally, the same guide and barrier field as the tunnel, from the same guide
+            // column and faded by the same depth. The neutral-only home spring is deliberately
+            // omitted here. The latched column is not consulted: while it was, this branch and
+            // the tunnel's disagreed by
             // nearly six newton-metres at the same position, and the mouth rang because of it.
             //
             // Fore and aft is the one thing a latch does change, and the only thing it changes:
             // the slot detent replaces the tunnel's gate wall, which is what makes a gear a place
             // the lever can go rather than a wall it bounces off.
-            f.ConstantX = Combine(LateralGuide(x, y, _guideColumn), BarrierForceIn(x, y));
-            f.ConstantY = SlotForceAt(direction, y, muteDetent, column, grindWallScale);
+            // The home spring is a neutral-only mechanism. Do not let its depth fade leak
+            // into a partially entered slot: once a gear column owns the lever, only that
+            // column's guide and slot detent should act on it.
+            f.ConstantX = Combine(LateralGuide(x, y, _guideColumn), BarrierForceIn(x, y, _lockoutSide, false));
+            f.ConstantY = SlotForceAt(direction, y, muteDetent, column, grindWallScale, vy);
 
             return f;
         }
@@ -1580,7 +1638,7 @@ namespace AB9ActiveShifter.Core
         ///
         /// Public because the Feel tab's detent curve plots this rather than a copy of it.
         /// </summary>
-        public int SlotForceAt(ShiftDir direction, int y, bool muted, Column column = Column.None, double grindWallScale = 1)
+        public int SlotForceAt(ShiftDir direction, int y, bool muted, Column column = Column.None, double grindWallScale = 1, int vy = 0)
         {
             double d = _geo.EngageFraction(direction, y);
 
@@ -1593,7 +1651,7 @@ namespace AB9ActiveShifter.Core
             double scale = RevMatchModel.Finite(grindWallScale) ? GateGeometry.Clamp(grindWallScale, 0, 1) : 1;
             int wall = Math.Max(muted ? (int)Math.Round(_grindWallForce * scale) : 0, hardBalk ? _lockoutForce : 0);
 
-            int detent = DetentMagnitude(direction, d, border, wall);
+            int detent = DetentMagnitude(direction, d, border, wall, vy);
 
             if (!border)
             {
@@ -1659,7 +1717,8 @@ namespace AB9ActiveShifter.Core
         /// <summary>Whether a hard entry lockout is armed, fired, and aimed at this slot.</summary>
         private bool SlotHardEntryLive(Column column, ShiftDir direction)
         {
-            return _geo.LockoutIsSlot
+            return _slotLockoutActive
+                && _geo.LockoutIsSlot
                 && _cfg.LockoutMode != LockoutMode.PushThrough
                 && !_lockoutQuiet
                 && column == _geo.LockoutSlotColumn
@@ -1687,7 +1746,7 @@ namespace AB9ActiveShifter.Core
         /// </summary>
         private int SlotLockoutBoost(Column column, ShiftDir direction, double d)
         {
-            if (!_geo.LockoutIsSlot || _lockoutForce <= 0) return 0;
+            if (!_slotLockoutActive || !_geo.LockoutIsSlot || _lockoutForce <= 0) return 0;
             if (column != _geo.LockoutSlotColumn || direction != _geo.LockoutSlotDir) return 0;
             if (_cfg.LockoutMode != LockoutMode.PushThrough && _lockoutQuiet) return 0;
 
@@ -1998,11 +2057,12 @@ namespace AB9ActiveShifter.Core
         /// Takes the engage fraction directly rather than a raw y, so the Feel tab's detent
         /// curve visualization can sample this exact formula across 0..1.2 for a plot, instead
         /// of a separate reimplementation that could drift from what a real shift actually
-        /// feels. Public for the same reason.
+        /// feels. Public for the same reason. The plot is the zero-velocity baseline; the live
+        /// H5R/H6R slot adds a direction-dependent entry/exit modifier using the measured Y speed.
         /// </summary>
         public int DetentMagnitude(ShiftDir direction, double engageFraction, bool muted)
         {
-            return DetentMagnitude(direction, engageFraction, muted, muted ? _grindWallForce : 0);
+            return DetentMagnitude(direction, engageFraction, muted, muted ? _grindWallForce : 0, 0);
         }
 
         /// <summary>
@@ -2010,7 +2070,7 @@ namespace AB9ActiveShifter.Core
         /// the detent into a border now - the grind, and a hard slot lockout - and when both
         /// are live the taller wall wins rather than the two stacking.
         /// </summary>
-        private int DetentMagnitude(ShiftDir direction, double engageFraction, bool muted, int wallForce)
+        private int DetentMagnitude(ShiftDir direction, double engageFraction, bool muted, int wallForce, int vy)
         {
             double d = engageFraction;
 
@@ -2036,9 +2096,43 @@ namespace AB9ActiveShifter.Core
                 restoring = -_detentHold;
             }
 
+            // ACR's compact 5+R and 6+R gates get a real directional feel. The velocity is
+            // expressed as travel INTO the slot: negative Y is deeper in a forward slot,
+            // positive Y is deeper in a reverse slot. Below the intent deadband the original
+            // static curve is untouched, preventing sign chatter while the hand settles.
+            //
+            // On entry, only the positive (outward-opposing) face is made firmer. Once the
+            // over-centre has been crossed, its pull is left alone so it can still produce a
+            // crisp snick. On exit, only the negative seated pull/hold is reduced, making the
+            // gear easier to disengage without weakening its stationary hold.
+            if (!muted && wallForce <= 0
+                && (_cfg.Pattern == GatePattern.H5R || _cfg.Pattern == GatePattern.H6R))
+            {
+                long depthVelocity = direction == ShiftDir.Fwd ? -(long)vy : vy;
+                double entryBlend = MotionIntentBlend(depthVelocity);
+                double exitBlend = MotionIntentBlend(-depthVelocity);
+
+                if (restoring > 0 && entryBlend > 0)
+                {
+                    restoring *= 1.0 + HSlotEntryResistanceBoost * entryBlend;
+                }
+                else if (restoring < 0 && exitBlend > 0)
+                {
+                    restoring *= 1.0 - HSlotExitHoldReduction * exitBlend;
+                }
+            }
+
             // "restoring" is positive toward the neutral channel; convert to axis direction.
             double signed = direction == ShiftDir.Fwd ? restoring : -restoring;
             return GateGeometry.Clamp((int)Math.Round(signed), -GateGeometry.ForceMax, GateGeometry.ForceMax);
+        }
+
+        private static double MotionIntentBlend(long velocityTowardTarget)
+        {
+            if (velocityTowardTarget <= HSlotMotionDeadband) return 0.0;
+            return GateGeometry.Clamp(
+                (velocityTowardTarget - HSlotMotionDeadband) / (double)HSlotMotionBlend,
+                0.0, 1.0);
         }
 
         private static double Lerp(double a, double b, double t)

@@ -347,10 +347,10 @@ namespace AB9ActiveShifter.Tests
         [Fact]
         public void TheClickKickFiresWithTheShiftAndDecaysAway()
         {
-            // The click that hits: a 25 ms burst in the stroke's own direction the moment the
+            // The click that hits: a 28 ms burst in the stroke's own direction the moment the
             // shift registers, on top of the spatial drop. Two identical composers, one told
             // the shift fired: the outputs must differ by exactly the kick's envelope - full
-            // on the firing tick, gone 25 ms later - even while the absorber is actively
+            // on the firing tick, gone after 28 ms - even while the absorber is actively
             // cutting, because the kick joins beside the carrier, after the stabilisers.
             EngineConfig cfg = SeqConfig();
             ForceComposer plain = new ForceComposer(cfg.BuildGeometry(), cfg);
@@ -377,6 +377,8 @@ namespace AB9ActiveShifter.Tests
                 Assert.True(kick <= 0, "the kick must never reverse: " + kick);
                 Assert.True(Math.Abs(kick) <= Math.Abs(last - baseline) + 1,
                     "the kick must only ever decay: " + kick);
+                if (i == 26) Assert.NotEqual(0, kick); // still present at 27 ms
+                if (i == 27) Assert.Equal(0, kick);    // fully gone at 28 ms
                 last = c;
             }
 

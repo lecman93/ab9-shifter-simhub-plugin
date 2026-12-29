@@ -219,9 +219,9 @@ namespace AB9ActiveShifter
         }
 
         /// <summary>
-        /// Where the lockout lives: the pattern's traditional gap, off, any adjacent gap, or a
-        /// single slot. Map-relative, so mirroring moves it with the gears, and it survives a
-        /// pattern switch - the geometry repairs and reports what a pattern cannot honour.
+        /// Where the lockout lives: the reverse slot by default when the H pattern has R, off,
+        /// any adjacent gap, or an explicitly chosen slot. Map-relative, so mirroring moves it
+        /// with the gears, and it survives a pattern switch - geometry reports impossible choices.
         /// </summary>
         public LockoutPlacement LockoutPlacement
         {
@@ -233,6 +233,7 @@ namespace AB9ActiveShifter
                 OnChanged("LockoutPlacementIndex");
                 OnChanged("IsLockoutOnSlot");
                 OnChanged("IsLockoutOnGap");
+                OnChanged("IsLockoutSlotDirectionVisible");
                 OnChanged("ShowsLockoutDials");
             }
         }
@@ -559,6 +560,8 @@ namespace AB9ActiveShifter
                 OnChanged("HasLateralLane");
                 OnChanged("IsHandbrake");
                 OnChanged("HasSlotDetent");
+                OnChanged("IsLockoutSlotDirectionVisible");
+                OnChanged("ShowsLockoutDials");
 
                 NotifySpacingDependents();
             }
@@ -675,18 +678,40 @@ namespace AB9ActiveShifter
         /// <summary>The Slot placement is chosen, so the slot-gear picker and its wording apply.</summary>
         public bool IsLockoutOnSlot { get { return _lockoutPlacement == LockoutPlacement.Slot; } }
 
-        /// <summary>A gap placement (or the pattern default) is chosen, so the gap wording applies.</summary>
+        /// <summary>Show the slot's direction selector for explicit slots and PatternDefault's reverse slot.</summary>
+        public bool IsLockoutSlotDirectionVisible
+        {
+            get
+            {
+                bool patternHasReverse = _pattern == GatePattern.H7R || _pattern == GatePattern.H6R
+                    || _pattern == GatePattern.H5R || _pattern == GatePattern.H4R;
+                return _lockoutPlacement == LockoutPlacement.Slot
+                    || (_lockoutPlacement == LockoutPlacement.PatternDefault && patternHasReverse);
+            }
+        }
+
+        /// <summary>An explicit gap placement is chosen; PatternDefault is a reverse-slot guard, not a gap.</summary>
         public bool IsLockoutOnGap
         {
             get
             {
-                return _lockoutPlacement != LockoutPlacement.Slot
-                    && _lockoutPlacement != LockoutPlacement.Off;
+                return _lockoutPlacement == LockoutPlacement.Gap1
+                    || _lockoutPlacement == LockoutPlacement.Gap2
+                    || _lockoutPlacement == LockoutPlacement.Gap3;
             }
         }
 
-        /// <summary>Whether the lockout dials mean anything at all - everything but Off.</summary>
-        public bool ShowsLockoutDials { get { return _lockoutPlacement != LockoutPlacement.Off; } }
+        /// <summary>Whether this pattern/placement has an effective lockout to tune.</summary>
+        public bool ShowsLockoutDials
+        {
+            get
+            {
+                if (_lockoutPlacement == LockoutPlacement.Off) return false;
+                if (_lockoutPlacement != LockoutPlacement.PatternDefault) return true;
+                return _pattern == GatePattern.H7R || _pattern == GatePattern.H6R
+                    || _pattern == GatePattern.H5R || _pattern == GatePattern.H4R;
+            }
+        }
 
         /// <summary>A hard mode is chosen, so the hotkey note applies and the force dial is idle.</summary>
         public bool IsLockoutHardMode { get { return _lockoutMode != LockoutMode.PushThrough; } }
@@ -713,7 +738,7 @@ namespace AB9ActiveShifter
         /// <summary>The end-stop wall at the bottom of a sequential stroke.</summary>
         public double SeqStopForcePct { get { return _seqStopForcePct; } set { Set(ref _seqStopForcePct, value); } }
 
-        /// <summary>The click's kick: a 25 ms burst in the stroke's direction when a shift fires.</summary>
+        /// <summary>The click's kick: a 28 ms burst in the stroke's direction when a shift fires.</summary>
         public double SeqClickPct { get { return _seqClickPct; } set { Set(ref _seqClickPct, value); } }
 
         /// <summary>Restoring spring strength on the return stroke, independent of entry resistance.</summary>

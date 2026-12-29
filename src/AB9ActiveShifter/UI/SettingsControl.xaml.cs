@@ -74,6 +74,9 @@ namespace AB9ActiveShifter.UI
         private bool _refreshingProfiles;
         private bool _refreshingVJoy;
         private bool _refreshingGarage;
+        private bool _refreshingGarageProfile;
+        private string _garageProfileVehicleKey = string.Empty;
+        private string _garageProfileItemsSignature = string.Empty;
         private string _garageSignature = string.Empty;
         private static readonly Dictionary<string, ImageSource> GarageImageCache = new Dictionary<string, ImageSource>(StringComparer.OrdinalIgnoreCase);
 
@@ -853,6 +856,10 @@ namespace AB9ActiveShifter.UI
                 GarageSelectedImage.Source = null;
                 GarageChooseImageButton.IsEnabled = GarageRemoveImageButton.IsEnabled = false;
                 GarageSaveButton.IsEnabled = GarageResetButton.IsEnabled = false;
+                GarageProfileCombo.Items.Clear();
+                _garageProfileVehicleKey = string.Empty;
+                _garageProfileItemsSignature = string.Empty;
+                GarageProfileCombo.IsEnabled = GarageAssignProfileButton.IsEnabled = false;
                 return;
             }
             string profileName = ResolveGarageProfileName(item.Game, item.CarModel, item.IsCurrent);
@@ -864,6 +871,46 @@ namespace AB9ActiveShifter.UI
             GarageChooseImageButton.IsEnabled = true;
             GarageRemoveImageButton.IsEnabled = selectedVehicle != null && !string.IsNullOrWhiteSpace(selectedVehicle.ImagePath);
             GarageSelectedProfile.Text = string.IsNullOrEmpty(profileName) ? AB9Localization.Translate("No profile associated", AB9Localization.IsFrench) : profileName;
+            // RefreshLastCarModelButton is polled on the 200 ms status timer and calls
+            // RefreshGarageDetails repeatedly. Rebuilding this ComboBox on every poll clears
+            // the user's pending selection before they can click Assign. Only rebuild when
+            // the selected vehicle or the profile list actually changes; preserve a pending
+            // selection for the same vehicle across ordinary status refreshes.
+            string vehicleKey = item.Key;
+            bool vehicleChanged = !string.Equals(_garageProfileVehicleKey, vehicleKey, StringComparison.OrdinalIgnoreCase);
+            var profileNames = new List<string>();
+            if (Plugin.Store.Profiles != null)
+                foreach (ShifterProfile profile in Plugin.Store.Profiles)
+                    if (profile != null && profile.Settings != null) profileNames.Add(profile.Name);
+            string profileItemsSignature = string.Join("\n", profileNames);
+            bool profilesChanged = !string.Equals(_garageProfileItemsSignature, profileItemsSignature, StringComparison.Ordinal);
+            if (vehicleChanged || profilesChanged)
+            {
+                string pendingSelection = vehicleChanged ? profileName : GarageProfileCombo.SelectedItem as string;
+                if (!profileNames.Contains(pendingSelection)) pendingSelection = profileName;
+                _refreshingGarageProfile = true;
+                try
+                {
+                    if (profilesChanged)
+                    {
+                        GarageProfileCombo.Items.Clear();
+                        foreach (string name in profileNames) GarageProfileCombo.Items.Add(name);
+                        _garageProfileItemsSignature = profileItemsSignature;
+                    }
+                    GarageProfileCombo.SelectedItem = string.IsNullOrEmpty(pendingSelection) ? null : pendingSelection;
+                    _garageProfileVehicleKey = vehicleKey;
+                }
+                finally { _refreshingGarageProfile = false; }
+            }
+            GarageProfileCombo.IsEnabled = GarageProfileCombo.Items.Count > 0;
+            ShifterProfile selectedProfile = null;
+            if (Plugin.Store.Profiles != null)
+                foreach (ShifterProfile profile in Plugin.Store.Profiles)
+                    if (profile != null && string.Equals(profile.Name, GarageProfileCombo.SelectedItem as string, StringComparison.Ordinal))
+                    { selectedProfile = profile; break; }
+            GarageAssignProfileButton.IsEnabled = GarageProfileCombo.SelectedItem != null
+                && (!item.IsCurrent || string.Equals(selectedProfile?.Name, Plugin.Store.ActiveProfile, StringComparison.Ordinal)
+                    || Plugin.CanActivateProfile(selectedProfile));
             GarageSelectedTune.Text = tune != null
                 ? AB9Localization.Translate("Custom vehicle settings saved for this profile.", AB9Localization.IsFrench)
                 : AB9Localization.Translate("Uses the settings inherited from its associated profile.", AB9Localization.IsFrench);
@@ -873,6 +920,44 @@ namespace AB9ActiveShifter.UI
             GarageSelectedNotice.Text = AB9Localization.Translate(current ? "This is the vehicle currently reported by the game." : "Inspection only — this vehicle is not currently loaded.", AB9Localization.IsFrench);
             GarageSaveButton.IsEnabled = current;
             GarageResetButton.IsEnabled = current && (tune != null || Plugin.VehicleTuneDirty);
+        }
+
+        private void OnGarageProfileSelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (_refreshingGarageProfile || GarageAssignProfileButton == null || Plugin == null) return;
+            GarageVehicleItem item = GarageVehiclesList != null ? GarageVehiclesList.SelectedItem as GarageVehicleItem : null;
+            string name = GarageProfileCombo == null ? null : GarageProfileCombo.SelectedItem as string;
+            ShifterProfile target = null;
+            if (Plugin.Store != null && Plugin.Store.Profiles != null)
+                foreach (ShifterProfile profile in Plugin.Store.Profiles)
+                    if (profile != null && string.Equals(profile.Name, name, StringComparison.Ordinal))
+                    { target = profile; break; }
+            GarageAssignProfileButton.IsEnabled = item != null && target != null
+                && (!item.IsCurrent || string.Equals(target.Name, Plugin.Store.ActiveProfile, StringComparison.Ordinal)
+                    || Plugin.CanActivateProfile(target));
+        }
+
+        private void OnGarageAssignProfile(object sender, RoutedEventArgs e)
+        {
+            GarageVehicleItem item = GarageVehiclesList != null ? GarageVehiclesList.SelectedItem as GarageVehicleItem : null;
+            string profileName = GarageProfileCombo == null ? null : GarageProfileCombo.SelectedItem as string;
+            if (item == null || string.IsNullOrWhiteSpace(profileName) || Plugin == null) return;
+
+            bool appliedLive;
+            if (!Plugin.AssignVehicleProfile(item.Game, item.CarModel, profileName, out appliedLive))
+            {
+                GarageSelectedNotice.Text = AB9Localization.Translate("Profile could not be changed while the base is busy or unavailable.", AB9Localization.IsFrench);
+                return;
+            }
+
+            string status = AB9Localization.Translate(
+                appliedLive ? "Profile assigned and applied to the current vehicle." : "Profile association saved for the next time this vehicle is loaded.",
+                AB9Localization.IsFrench);
+            _garageSignature = string.Empty;
+            _garageProfileVehicleKey = string.Empty;
+            RefreshGarage();
+            GarageSelectedNotice.Text = status;
+            RefreshLastCarModelButton();
         }
 
         private RecentVehicle FindRecentVehicle(string game, string carModel)
@@ -1879,28 +1964,33 @@ namespace AB9ActiveShifter.UI
 
             GateGeometry geo = s.ToEngineConfig().BuildGeometry();
 
+            bool french = AB9Localization.IsFrench;
             string text;
             if (geo.LockoutIsSlot)
             {
                 int gear = geo.GearFor(geo.LockoutSlotColumn, geo.LockoutSlotDir);
-                text = string.Format("The lockout guards the {0} slot.", geo.LabelFor(gear));
+                text = string.Format(AB9Localization.Translate("The lockout guards the {0} slot.", french),
+                    geo.LabelFor(gear));
+                if (gear == GateGeometry.ReverseGearNumber)
+                    text += " " + AB9Localization.Translate(
+                        "It arms at 20 km/h in a forward gear, stays latched through neutral, and releases below 15 km/h or immediately in reverse. Stale telemetry fails open.", french);
             }
             else if (geo.HasLockout)
             {
-                text = string.Format("The lockout guards the crossing between {0} and {1}.",
+                text = string.Format(AB9Localization.Translate("The lockout guards the crossing between {0} and {1}.", french),
                     ColumnGears(geo, (Column)geo.LockoutGapIndex),
                     ColumnGears(geo, (Column)(geo.LockoutGapIndex + 1)));
             }
             else
             {
-                text = "No lockout on this pattern.";
+                text = AB9Localization.Translate("No lockout on this pattern.", french);
             }
 
             if (geo.LockoutPlacementRepaired)
             {
                 text += geo.EffectiveLockoutPlacement == LockoutPlacement.Off
-                    ? " The chosen slot holds no gear in this pattern, so the lockout is off."
-                    : " This pattern has no such gap, so the gate guards its last one.";
+                    ? AB9Localization.Translate(" The chosen slot holds no gear in this pattern, so the lockout is off.", french)
+                    : AB9Localization.Translate(" This pattern has no such gap, so the gate guards its last one.", french);
             }
 
             LockoutPlacementSummary.Text = text;

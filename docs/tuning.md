@@ -435,7 +435,7 @@ protocol evidence and current hardware verification limits.
 | **Lockout force (%)** | The effort needed to cross a push-through lockout, such as the guard before reverse. Hard lockout modes set their own full strength. |
 | **Clicks between gear pairs (%)** | The small bumps you feel sliding past the ordinary gear pairs in neutral. |
 | **Guidance toward gear pairs (0–100)** | The light pull that helps your hand line up with a gear pair while moving across neutral. |
-| **Return toward 3rd/4th (0–100)** | Pulls a released lever toward the 3rd/4th gear pair in neutral. Lower this if the lever trembles there. |
+| **Return toward 3rd/4th (0–100)** | Pulls a released lever toward the 3rd/4th gear pair in neutral only. The shipped H presets start at 25%; lower this if the lever trembles there. |
 
 ### GEAR ENGAGEMENT FEEL
 

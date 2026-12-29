@@ -373,9 +373,11 @@ never moves. See the invariants in [../AGENTS.md](../AGENTS.md) for why.
 ## Patterns and the sequential mode
 
 `GatePattern` selects the topology. The H patterns (7+R, 6+R, 5+R) all run the same gate engine —
-`GateGeometry` derives column count (three for 5+R, spread over the full axis), the gear map, and
-whether a lockout gap exists (5+R has none: every barrier crest is then its gap's midpoint, so no
-watershed is displaced by a gate that exerts nothing).
+`GateGeometry` derives column count (three for 5+R), the gear map, and whether a lockout gap
+exists. `PatternDefault` resolves to the reverse slot on every H pattern that has R; explicit gap
+lockouts remain available, and the truck preset retains its low-range gap. `ReverseLockoutSpeedGate` applies
+the reverse interlock only with fresh telemetry in a forward gear, arming at 20 km/h and releasing
+below 15 km/h; stale telemetry fails open.
 
 Sequential bypasses the gate: `SequentialStateMachine` fires one shift per stroke using the same
 engage/release hysteresis pair on the Y axis, re-armed only by coming back inside the release

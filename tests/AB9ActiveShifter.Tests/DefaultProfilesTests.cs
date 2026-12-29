@@ -134,10 +134,35 @@ namespace AB9ActiveShifter.Tests
             Assert.Equal(GatePattern.H7R, Find(store, Preset(DefaultProfiles.SevenRName)).Pattern);
             Assert.Equal(GatePattern.H7R, Find(store, Preset(DefaultProfiles.SportShortThrowName)).Pattern);
             Assert.Equal(GatePattern.H5R, Find(store, Preset(DefaultProfiles.FiveRName)).Pattern);
+            Assert.Equal(GatePattern.H6R, Find(store, Preset(DefaultProfiles.SixRName)).Pattern);
             Assert.Equal(GatePattern.H4R, Find(store, Preset(DefaultProfiles.FourRallyName)).Pattern);
+            Assert.Equal(GatePattern.H4R, Find(store, Preset(DefaultProfiles.FourRSportShortThrowName)).Pattern);
             Assert.Equal(GatePattern.H5R, Find(store, Preset(DefaultProfiles.FiveRSportShortThrowName)).Pattern);
             Assert.Equal(GatePattern.Prnd, Find(store, Preset(DefaultProfiles.PrndName)).Pattern);
             Assert.Equal(GatePattern.H6, Find(store, Preset(DefaultProfiles.TruckName)).Pattern);
+        }
+
+
+        [Fact]
+        public void FourRSportUsesTheFiveRSportTuneAndOnlyChangesTheGearMap()
+        {
+            ProfileStore store = DefaultProfiles.Create();
+            ShifterSettings five = Find(store, Preset(DefaultProfiles.FiveRSportShortThrowName));
+            ShifterSettings four = Find(store, Preset(DefaultProfiles.FourRSportShortThrowName));
+
+            Assert.Equal(GatePattern.H4R, four.Pattern);
+            Assert.Equal(40, four.PatternWidthPct);
+            Assert.Equal(55, four.ColumnPinForcePct);
+            Assert.Equal(25, four.WallYieldPct);
+            Assert.Equal(12, four.WallFrictionPct);
+            Assert.Equal(26731, four.ReleaseDepth);
+            Assert.Equal(40, five.PatternWidthPct);
+
+            foreach (PropertyInfo property in typeof(ShifterSettings).GetProperties())
+            {
+                if (!property.CanRead || !property.CanWrite || property.Name == "Pattern" || property.Name == "PatternIndex") continue;
+                Assert.Equal(property.GetValue(five, null), property.GetValue(four, null));
+            }
         }
 
         [Fact]
@@ -239,6 +264,13 @@ namespace AB9ActiveShifter.Tests
             ShifterSettings sport = Find(store, Preset(DefaultProfiles.SportShortThrowName));
             Assert.Equal(GatePattern.H5R, s.Pattern);
             Assert.Equal(40, s.PatternWidthPct);
+            Assert.Equal(468, s.SlotHalfWidth);
+            Assert.Equal(55.0, s.ColumnPinForcePct);
+            Assert.Equal(3816, s.WallRamp);
+            Assert.Equal(LockoutPlacement.Slot, s.LockoutPlacement);
+            Assert.Equal(8, s.LockoutSlotGear);
+            Assert.Equal(LockoutSlotDirection.Entry, s.LockoutSlotDirection);
+            Assert.Equal(25.0, s.HomeSpringPct);
             Assert.Equal(26731, s.ReleaseDepth);
             Assert.Equal(12006, s.ThrowFromCentre);
             Assert.Equal(5022, s.SlotOvertravel);
@@ -247,7 +279,7 @@ namespace AB9ActiveShifter.Tests
 
             var changed = new HashSet<string>(StringComparer.Ordinal)
             {
-                "Pattern", "PatternWidthPct", "ReleaseDepth", "NativeEffectsJson"
+                "Pattern", "PatternWidthPct", "ColumnPinForcePct", "ReleaseDepth", "NativeEffectsJson"
             };
             foreach (PropertyInfo prop in typeof(ShifterSettings).GetProperties())
             {
@@ -298,7 +330,8 @@ namespace AB9ActiveShifter.Tests
         public void SequentialV2IsNoLongerShippedAsADefaultPreset()
         {
             ProfileStore store = DefaultProfiles.Create();
-            Assert.DoesNotContain(store.Profiles, p => p.Name == DefaultProfiles.Preset(DefaultProfiles.SequentialV2Name));
+            Assert.DoesNotContain(store.Profiles, p => p.Name == DefaultProfiles.Preset("Sequential V2 (dogbox)"));
+            Assert.Null(DefaultProfiles.BareOf(DefaultProfiles.Preset("Sequential V2 (dogbox)")));
         }
 
         [Theory]
@@ -678,5 +711,83 @@ namespace AB9ActiveShifter.Tests
             Assert.Fail("no shipped profile named " + name);
             return null;
         }
+
+        [Fact]
+        public void EveryReverseHPatternPresetShipsTheNeutralSpringAndReverseSlotGuard()
+        {
+            var presets = DefaultProfiles.Presets();
+            string[] names =
+            {
+                DefaultProfiles.SevenRName,
+                DefaultProfiles.ShortThrowName,
+                DefaultProfiles.SportShortThrowName,
+                DefaultProfiles.FiveRName,
+                DefaultProfiles.SixRName,
+                DefaultProfiles.FiveRSportShortThrowName,
+                DefaultProfiles.FiveRWideName,
+                DefaultProfiles.FourRallyName,
+                DefaultProfiles.FourRSportShortThrowName
+            };
+
+            foreach (string name in names)
+            {
+                ShifterProfile profile = presets.Find(p => p.Name == DefaultProfiles.Preset(name));
+                Assert.NotNull(profile);
+                Assert.Equal(LockoutPlacement.Slot, profile.Settings.LockoutPlacement);
+                Assert.Equal(8, profile.Settings.LockoutSlotGear);
+                Assert.Equal(LockoutSlotDirection.Entry, profile.Settings.LockoutSlotDirection);
+                Assert.Equal(25.0, profile.Settings.HomeSpringPct);
+            }
+        }
+
+        [Fact]
+        public void SixRProfileMatchesTheCompactFiveRColumnPitchAndKeepsNeutralReturnAndReverseGuard()
+        {
+            ShifterProfile five = DefaultProfiles.BuildPreset(DefaultProfiles.Preset(DefaultProfiles.FiveRSportShortThrowName));
+            ShifterProfile six = DefaultProfiles.BuildPreset(DefaultProfiles.Preset(DefaultProfiles.SixRName));
+            Assert.NotNull(five);
+            Assert.NotNull(six);
+
+            Assert.Equal(GatePattern.H5R, five.Settings.Pattern);
+            Assert.Equal(GatePattern.H6R, six.Settings.Pattern);
+            Assert.Equal(40, five.Settings.PatternWidthPct);
+            Assert.Equal(60, six.Settings.PatternWidthPct);
+            Assert.Equal(five.Settings.SlotHalfWidth, six.Settings.SlotHalfWidth);
+            Assert.Equal(five.Settings.ColumnPinForcePct, six.Settings.ColumnPinForcePct);
+            Assert.Equal(five.Settings.WallRamp, six.Settings.WallRamp);
+            Assert.Equal(25.0, six.Settings.HomeSpringPct);
+            Assert.Equal(LockoutPlacement.Slot, six.Settings.LockoutPlacement);
+            Assert.Equal(8, six.Settings.LockoutSlotGear);
+            Assert.Equal(LockoutSlotDirection.Entry, six.Settings.LockoutSlotDirection);
+
+            GateGeometry fiveGeo = five.Settings.ToEngineConfig().BuildGeometry();
+            GateGeometry sixGeo = six.Settings.ToEngineConfig().BuildGeometry();
+            Assert.Equal(fiveGeo.ColumnSpacing, sixGeo.ColumnSpacing);
+            Assert.Equal(8, sixGeo.GearFor(sixGeo.LockoutSlotColumn, sixGeo.LockoutSlotDir));
+            Column seventhColumn;
+            ShiftDir seventhDirection;
+            Assert.False(sixGeo.TryFindSlot(7, out seventhColumn, out seventhDirection));
+        }
+
+        [Fact]
+        public void FiveRSportPresetKeepsItsNarrowSlotAndMatchesTheWallGradient()
+        {
+            ShifterProfile profile = DefaultProfiles.BuildPreset(
+                DefaultProfiles.Preset(DefaultProfiles.FiveRSportShortThrowName));
+            Assert.NotNull(profile);
+            Assert.Equal(468, profile.Settings.SlotHalfWidth);
+            Assert.Equal(40, profile.Settings.PatternWidthPct);
+            Assert.Equal(55.0, profile.Settings.ColumnPinForcePct);
+            Assert.Equal(3816, profile.Settings.WallRamp);
+
+            EngineConfig cfg = profile.Settings.ToEngineConfig();
+            ForceComposer composer = new ForceComposer(cfg.BuildGeometry(), cfg);
+            Assert.True(composer.WallRampCeiling < cfg.WallRamp,
+                "the compact slot geometry should report its shorter slot-wall face explicitly");
+            double compactGradient = cfg.ColumnPinForcePct / (double)composer.WallRampCeiling;
+            double standardGradient = 80.0 / 3816.0;
+            Assert.InRange(System.Math.Abs(compactGradient - standardGradient), 0.0, 0.0003);
+        }
+
     }
 }

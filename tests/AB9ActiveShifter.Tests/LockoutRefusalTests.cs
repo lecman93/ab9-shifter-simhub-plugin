@@ -22,7 +22,8 @@ namespace AB9ActiveShifter.Tests
                 OverallGainPct = 100,
                 PolarityConfirmed = true,
                 LockoutMode = LockoutMode.HotkeyToggle,
-                LockoutGapDirection = direction
+                LockoutGapDirection = direction,
+                LockoutPlacement = LockoutPlacement.Gap3
             };
         }
 

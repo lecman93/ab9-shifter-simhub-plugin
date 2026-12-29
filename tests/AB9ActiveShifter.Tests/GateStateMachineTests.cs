@@ -17,7 +17,10 @@ namespace AB9ActiveShifter.Tests
         private const int C3 = 43690;
         private const int C4 = 65535;
 
-        private static readonly EngineConfig Config = new EngineConfig();
+        private static readonly EngineConfig Config = new EngineConfig
+        {
+            LockoutPlacement = LockoutPlacement.Gap3
+        };
 
         private static GateStateMachine NewMachine()
         {
@@ -300,6 +303,21 @@ namespace AB9ActiveShifter.Tests
         private static void HoldBlocked(GateStateMachine sm, int x, int y)
         {
             for (int i = 0; i < 4; i++) sm.Update(x, y, allowEngage: false);
+        }
+
+        [Fact]
+        public void PatternDefaultLeavesSeventhReachableWithoutALateralLockout()
+        {
+            // The new default guard lives in R's fore/aft slot. Crossing sideways into the
+            // outer column must therefore remain an ordinary neutral-channel movement.
+            EngineConfig defaultConfig = new EngineConfig();
+            GateStateMachine sm = new GateStateMachine(defaultConfig.BuildGeometry(), defaultConfig.MinEngageTicks);
+
+            Sweep(sm, C3, Center, C4, Center, 60);
+            Sweep(sm, C4, Center, C4, 0);
+            Hold(sm, C4, 0);
+
+            Assert.Equal(7, sm.CurrentGear);
         }
 
         [Fact]

@@ -106,6 +106,39 @@ namespace AB9ActiveShifter.Tests
         }
 
         [Fact]
+        public void ReverseSlotTollCanBeDisabledWithoutChangingTheRestOfTheStroke()
+        {
+            EngineConfig guarded = SlotConfig(8, LockoutSlotDirection.Entry);
+            guarded.Pattern = GatePattern.H7R;
+            EngineConfig plain = SlotConfig(8, LockoutSlotDirection.Entry);
+            plain.Pattern = GatePattern.H7R;
+            plain.LockoutPlacement = LockoutPlacement.Off;
+
+            ForceComposer active = Composer(guarded);
+            ForceComposer inactive = Composer(guarded);
+            inactive.SetSlotLockoutActive(false);
+            ForceComposer baseline = Composer(plain);
+
+            int y = Center + (int)Math.Round(0.40 * (Center - guarded.EngageDepth));
+            int expected = baseline.SlotForceAt(ShiftDir.Back, y, muted: false, column: Column.C4);
+            Assert.Equal(expected, inactive.SlotForceAt(ShiftDir.Back, y, muted: false, column: Column.C4));
+            Assert.NotEqual(expected, active.SlotForceAt(ShiftDir.Back, y, muted: false, column: Column.C4));
+        }
+
+        [Fact]
+        public void DisabledHardReverseLockoutDoesNotRefuseEngagement()
+        {
+            EngineConfig cfg = SlotConfig(8, LockoutSlotDirection.Entry, LockoutMode.HotkeyToggle);
+            cfg.Pattern = GatePattern.H7R;
+            ForceComposer composer = Composer(cfg);
+            composer.SetSlotLockoutActive(false);
+            Assert.False(composer.LockoutRefusesEngage(Column.C4, ShiftDir.Back));
+
+            composer.SetSlotLockoutActive(true);
+            Assert.True(composer.LockoutRefusesEngage(Column.C4, ShiftDir.Back));
+        }
+
+        [Fact]
         public void TheSlotLockoutFollowsTheMirroredGearMap()
         {
             // The guarded slot is found by inverting the gear map, so mirroring moves the toll

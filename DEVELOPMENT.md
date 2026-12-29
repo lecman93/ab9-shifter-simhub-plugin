@@ -199,6 +199,7 @@ src/AB9ActiveShifter/
     EngineConfig.cs        Immutable per-tick config snapshot + every default value
     TuningScale.cs         Reversible 0–100 display mapping without changing saved tuning
     GateGeometry.cs        Column targets, hysteresis bands, gear map, unit conversions
+    ReverseLockoutSpeedGate.cs Forward-speed hysteresis for the reverse-slot interlock
     GateStateMachine.cs    Neutral / Traveling / Engaged
     SequentialStateMachine.cs One shift per stroke
     PrndLane.cs            Where an automatic's four positions are, and which button each holds

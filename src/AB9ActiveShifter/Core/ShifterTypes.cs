@@ -16,7 +16,7 @@ namespace AB9ActiveShifter.Core
         /// <summary>Four columns, 1-6 plus R bottom-right; the slot where 7 would sit does not exist.</summary>
         H6R = 1,
 
-        /// <summary>Three columns, 1-5 plus R bottom-right, no lockout.</summary>
+        /// <summary>Three columns, 1-5 plus R bottom-right; default lockout guards R's slot.</summary>
         H5R = 2,
 
         /// <summary>Fore/aft lever sprung to centre; push fires an up/down button pulse.</summary>
@@ -52,7 +52,7 @@ namespace AB9ActiveShifter.Core
     /// </summary>
     public enum LockoutPlacement
     {
-        /// <summary>What the pattern has always shipped with: 7+R and 6+R guard their last gap, the rest have none.</summary>
+        /// <summary>Guard the reverse slot when the pattern has one; otherwise no lockout.</summary>
         PatternDefault = 0,
 
         /// <summary>No lockout anywhere, whatever the pattern.</summary>

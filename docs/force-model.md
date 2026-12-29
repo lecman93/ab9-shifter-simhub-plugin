@@ -62,7 +62,7 @@ ramp; passive damping, friction and inertia remain whole through that transition
    1     3     5     7
    |     |     |     |
    +-----+--+--+--#--+     + column   -- neutral channel
-   |     |     |     |     #  lockout gate      - ordinary hump
+   |     |     |     |     # optional gap lockout - ordinary hump
    2     4     6     R
 ```
 
@@ -92,8 +92,9 @@ The barriers themselves:
   from the crest over the hump width. Zero at the crest, peaking at the width, fading beyond —
   smooth everywhere, so there is no step to chatter against, and it releases once you are through.
 - *The lockout gate*: a compact band of **flat** force with a short face at each end and free
-  travel beyond, guarding whichever gap the placement dial points it at (the default resolves to
-  the traditional 7/R gap on 7+R and 6+R, and to nothing elsewhere). Flat because gradients ring.
+  travel beyond, guarding whichever gap the placement dial points it at. Gap placement is now
+  an explicit choice; `PatternDefault` guards the reverse slot itself whenever an H pattern has
+  one, and is off on the six-speed H with no reverse. Flat because gradients ring.
   One-way by default because the over-centre version it replaced *refunded* energy (see below):
   the constant sign comes from the resolved direction — `TowardHigh` is the classic gate,
   `TowardLow` the same gate facing the other way. Its width × force is the **toll** a crossing
@@ -486,9 +487,9 @@ rail's own strength (pin force for a column, gate wall for the tunnel), never da
 ## The home spring
 
 A real H lever rests at the 3/4 gate: release it anywhere in neutral and it drifts home.
-`HomeSpringPct` (default 0, off) renders that as a lateral pull toward the column holding gears
-3 and 4 — gear-column 1, asked of the map, so the mirror flags relocate home with the gears and
-a three-column gate is symmetric either way.
+`HomeSpringPct` (bare engine default 0) renders that as a lateral pull toward the column holding
+gears 3 and 4 — gear-column 1, asked of the map, so the mirror flags relocate home with the gears
+and a three-column gate is symmetric either way. The shipped H presets set it to 25%.
 
 It is the one sanctioned pull-toward-a-place in the channel, and every part of its shape exists
 to dodge the oscillator that concept normally is:
@@ -500,9 +501,9 @@ to dodge the oscillator that concept normally is:
   with one deliberate difference from `GuideFace` — no upper clamp on the face length, because a
   spring set *stronger* than the pin force must get a longer face at the same slope, never a
   steeper one. Beyond the face it is a flat plateau to the ends of travel, and flat cannot ring.
-- **Fades out with depth** exactly like the humps (`1 − SlotConfinementFactor`), applied in both
-  branches through the same expression, so a held gear feels no side pull and no state-machine
-  step can reappear.
+- **Exists only in the neutral state.** It fades through the neutral channel's depth band, but
+  the engaged/traveling column branch does not include it at all. A held or partially entered gear
+  therefore never receives a sideways pull toward 3/4.
 - **Continuous in x, anchored to one fixed column** — unlike the nearest-column guide it never
   reverses at a handover boundary, so it needs no relief window and cannot interact with the
   pick's hysteresis. `TheHomeSpringNeverStepsTheField` sweeps the whole channel one count at a
@@ -510,13 +511,19 @@ to dodge the oscillator that concept normally is:
 
 It still has the rail gate's honest limit: an interior equilibrium rendered through 3–4 ms of
 delay has a hunt ceiling, so a lever that trembles parked at home wants the spring lowered,
-never damping raised. At the default detent (12%) and humps (15%), a spring around 25–30%
-out-pulls both and the released lever walks home across the notches; below that it reads as a
-lean toward home rather than a return. Crossing the lockout outbound the spring adds to the
-toll, and in the 7/R channel it keeps tugging toward the main gears — which is the truck-like
-behaviour the lockout's one-way force already sketched, now extended across the whole channel.
+never damping raised. Around 25% is the shipped H-preset starting point; lower it if the lever
+hunts around the home region. Because it is neutral-only, it does not add to a reverse-slot toll
+or tug sideways while a gear is engaged.
 
 ## How wide the pattern stands
+
+The compact 5+R sport preset intentionally keeps its 40% column spacing and 468-count free
+corridor. That geometry limits its progressive wall face to 2590 counts. The preset therefore
+uses a 55% lateral pin force rather than 80%: `55 / 2590` matches the standard tune's `80 / 3816`
+gradient to within rounding. The configured 3816-count `WallRamp` remains unchanged because it
+also shapes the neutral tunnel wall; only the slot wall uses the geometry-clipped 2590-count face.
+This preserves the narrow, precise corridor without making the slot wall steeper or consuming all
+the force headroom needed by the velocity damper.
 
 The columns used to be spread over the whole axis by construction — `_targets[i] = i × 65535 /
 (n−1)` — so the outer two sat exactly at the ends of travel and the spacing was whatever the column
@@ -624,8 +631,9 @@ continues across. Keying a force on direction is safe in exactly one place, and 
 fore/aft force crosses zero at the channel centre, so the switch between the two directions'
 factors happens where there is no force to step. The mouth shaping skips a missing slot for the
 same reason, and the state machine refuses to latch it, so map, wall and logic agree. 5+R needs
-none of this — it is simply three columns spread over the full axis, with no lockout by default
-and every barrier crest at its gap's midpoint.
+none of this — it is simply three columns spread over the configured span, with no lateral gap
+gate by default; `PatternDefault` guards reverse in its own fore/aft slot and every barrier crest
+stays at its gap's midpoint.
 
 **The truck 6.** The 5+R gate with the reverse branch removed from the gear map: six plain slots
 on buttons 1–6, nothing anywhere returning gear 8, and every downstream fact — slot existence,
@@ -655,16 +663,17 @@ inside one tick reads to a game's input poll as one continuous press.
 The spatial drop alone read as shallow — its size is `DetentResistPct − DetentHoldPct`, and both
 ends of that difference are load-bearing for other jobs (stroke weight; the return spring), so it
 cannot be made to *hit* without wrecking them. The hit is therefore a separate, **time-keyed**
-element: `SeqClickPct`, a 25 ms burst in the stroke's own direction fired the tick the shift
-registers — the mechanism's stored energy letting go as the dogs drop in — which then throws the
-lever onto the end-stop wall, and the burst plus the landing are the thunk. Time-keyed rather
+element: `SeqClickPct`, a 28 ms burst in the stroke's own direction, with a 6 ms peak, fired
+the tick the shift registers — the mechanism's stored energy letting go as the dogs drop in —
+which then throws the lever onto the end-stop wall, and the burst plus the landing are the thunk.
+Time-keyed rather
 than a spatial over-centre for the same reason the lockout is one-way: an over-centre pocket
 refunds energy, and here it has a worse failure — a lever released inside a pocket is pulled
 *deeper*, and a sequential lever must always come home to re-arm. A burst cannot hold the lever
-anywhere: 25 ms later it is gone whatever the hand did, and the spring profile beneath it stays
+anywhere: 28 ms later it is gone whatever the hand did, and the spring profile beneath it stays
 everywhere-restoring. It joins the composition beside the telemetry carrier, after the yield and
 the attack — it assists motion by definition, so the absorber would eat it, and a 15 ms attack
-would blunt most of a 25 ms hit — and inside the final clamp, the polarity signs, and the
+would blunt most of a 28 ms hit — and inside the final clamp, the polarity signs, and the
 effective gain with its 10% polarity cap. The actuation point itself is a dial in the sequential
 frame (`SeqThrow` in Geometry: counts from centre to the firing line, the same stored fact as
 `EngageDepth` re-expressed); moving it moves the re-arm line with it, keeping the hysteresis gap,

@@ -114,7 +114,7 @@
                                             <ComboBoxItem Content="Automatic (P R N D)" />
                                             <ComboBoxItem Content="H pattern, 6 gears, no reverse (truck)" />
                                             <ComboBoxItem Content="Handbrake (analog)" />
-                                            <ComboBoxItem Content="H pattern, 4 gears + R (classic rally)" />
+                                            <ComboBoxItem Content="H pattern, 4 gears + R" />
                                         </ComboBox>
                                     </Grid>
                                     <ui:TitledSlider x:Name="VirtualSequentialPulse" Title="Sequential pulse length (ms)" Minimum="20" Maximum="400" TickFrequency="10" ShowResetButton="True" ResetValue="120" Visibility="{Binding IsSequential, Converter={StaticResource BoolToVis}}" Value="{Binding SeqPulseMs, Mode=TwoWay}" Margin="0,4,0,8" />
@@ -253,7 +253,11 @@
                                 <TextBlock x:Name="GarageSelectedGame" Opacity="0.7" TextWrapping="Wrap" Margin="0,0,0,14" />
                                 <Separator Margin="0,0,0,12" />
                                 <TextBlock Text="ASSOCIATED SHIFTER PROFILE" FontSize="10" FontWeight="Bold" Opacity="0.65" />
-                                <TextBlock x:Name="GarageSelectedProfile" FontSize="16" FontWeight="SemiBold" Margin="0,3,0,12" />
+                                <TextBlock x:Name="GarageSelectedProfile" FontSize="16" FontWeight="SemiBold" Margin="0,3,0,8" />
+                                <ComboBox x:Name="GarageProfileCombo" MinHeight="30" Margin="0,0,0,6" VerticalContentAlignment="Center" SelectionChanged="OnGarageProfileSelectionChanged" />
+                                <WrapPanel Margin="0,0,0,12">
+                                    <styles:SHButtonSecondary x:Name="GarageAssignProfileButton" Content="Assign profile" Click="OnGarageAssignProfile" Padding="10,5" IsEnabled="False" />
+                                </WrapPanel>
                                 <TextBlock Text="VEHICLE TUNING" FontSize="10" FontWeight="Bold" Opacity="0.65" />
                                 <TextBlock x:Name="GarageSelectedTune" TextWrapping="Wrap" Margin="0,3,0,12" />
                                 <TextBlock x:Name="GarageSelectedLastSeen" TextWrapping="Wrap" Opacity="0.65" Margin="0,0,0,12" />
@@ -262,7 +266,7 @@
                                     <styles:SHButtonSecondary x:Name="GarageSaveButton" Content="Save current vehicle" Click="OnGarageSaveCurrent" Padding="10,5" Margin="0,0,8,6" />
                                     <styles:SHButtonSecondary x:Name="GarageResetButton" Content="Reset current vehicle" Click="OnGarageResetCurrent" Padding="10,5" Margin="0,0,8,6" />
                                 </WrapPanel>
-                                <TextBlock Text="Saving and resetting are available only for the vehicle currently reported by the game. Selecting another car here is for inspection; it does not change the live shifter." FontSize="11" TextWrapping="Wrap" Opacity="0.65" Margin="0,8,0,0" />
+                                <TextBlock Text="A profile can be assigned to any vehicle in this Garage. If the vehicle is currently loaded, the profile is applied immediately; otherwise it will be used the next time SimHub detects that car. Vehicle tuning can only be saved or reset while the car is currently loaded." FontSize="11" TextWrapping="Wrap" Opacity="0.65" Margin="0,8,0,0" />
                             </StackPanel>
                         </Border>
                     </Grid>
@@ -1263,7 +1267,7 @@
                                             <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
                                                 <TextBlock Text="Lockout position" VerticalAlignment="Center" Margin="0,0,8,0" />
                                                 <ComboBox MinWidth="300" HorizontalAlignment="Left" SelectedIndex="{Binding LockoutPlacementIndex, Mode=TwoWay}">
-                                                    <ComboBoxItem Content="Pattern default (7+R and 6+R guard 7/R; others none)" />
+                                                    <ComboBoxItem Content="Pattern default (reverse slot when R exists)" />
                                                     <ComboBoxItem Content="Off" />
                                                     <ComboBoxItem Content="Between columns 1 and 2" />
                                                     <ComboBoxItem Content="Between columns 2 and 3" />
@@ -1308,7 +1312,7 @@
                                     </Border>
                                     <Border Style="{StaticResource TuningSettingCard}">
                                         <StackPanel>
-                                            <StackPanel Orientation="Horizontal" Margin="0,0,0,4" Visibility="{Binding IsLockoutOnSlot, Converter={StaticResource BoolToVis}}">
+                                            <StackPanel Orientation="Horizontal" Margin="0,0,0,4" Visibility="{Binding IsLockoutSlotDirectionVisible, Converter={StaticResource BoolToVis}}">
                                                 <TextBlock Text="Direction" VerticalAlignment="Center" Margin="0,0,8,0" />
                                                 <ComboBox MinWidth="300" HorizontalAlignment="Left" SelectedIndex="{Binding LockoutSlotDirectionIndex, Mode=TwoWay}">
                                                     <ComboBoxItem Content="Resist entering the gear" />
@@ -1319,7 +1323,7 @@
                                             <TextBlock TextWrapping="Wrap" Text="Choose which direction meets the guard: entering, leaving, or both." Opacity="0.8" HorizontalAlignment="Left" MaxWidth="760" Margin="0,8,0,0" />
                                         </StackPanel>
                                     </Border>
-                                    <StackPanel Visibility="{Binding ShowsLockoutDials, Converter={StaticResource BoolToVis}}">
+                                    <StackPanel Visibility="{Binding IsLockoutOnGap, Converter={StaticResource BoolToVis}}">
                                         <Border Style="{StaticResource TuningSettingCard}">
                                             <StackPanel>
                                                 <local:ScaledTitledSlider ShowResetButton="True" Style="{StaticResource ScaledTuningSlider}" Title="Lockout width (0–100)" RawMinimum="500" RawMaximum="6000" RawResetValue="2200" RawValue="{Binding LockoutHalfWidth, Mode=TwoWay}" x:Name="TuningLockoutHalfWidth53" />

@@ -390,6 +390,7 @@ namespace AB9ActiveShifter.Tests
         public void LockoutDwarfsAnOrdinaryBarrier()
         {
             EngineConfig cfg = FullGainConfig();
+            cfg.LockoutPlacement = LockoutPlacement.Gap3;
             cfg.BarrierForcePct = 15;
             cfg.LockoutForcePct = 70;
             cfg.ColumnDetentForcePct = 0;   // isolate the two shapes
@@ -410,6 +411,7 @@ namespace AB9ActiveShifter.Tests
             // gears on both sides of the centre, because an over-centre gate refunds past its
             // crest the energy it charged before it - which let a fast flick through for free.
             EngineConfig cfg = FullGainConfig();
+            cfg.LockoutPlacement = LockoutPlacement.Gap3;
             cfg.ColumnDetentForcePct = 0;
             cfg.BarrierForcePct = 0;
             ForceComposer c = Composer(cfg);
@@ -433,12 +435,14 @@ namespace AB9ActiveShifter.Tests
             // The exemption was not free - it left the lockout as the one force in the gate still
             // arriving raw, so it rejected the lever hard where every wall had learned not to.
             EngineConfig shaped = FullGainConfig();
+            shaped.LockoutPlacement = LockoutPlacement.Gap3;
             shaped.ColumnDetentForcePct = 0;
             shaped.BarrierForcePct = 0;
             shaped.DampingPct = 0;
             shaped.WallAttackMs = 20;
 
             EngineConfig raw = FullGainConfig();
+            raw.LockoutPlacement = LockoutPlacement.Gap3;
             raw.ColumnDetentForcePct = 0;
             raw.BarrierForcePct = 0;
             raw.DampingPct = 0;
@@ -478,6 +482,7 @@ namespace AB9ActiveShifter.Tests
             // it must move to that gap and push the other way - toward where the main gears
             // now live.
             EngineConfig cfg = FullGainConfig();
+            cfg.LockoutPlacement = LockoutPlacement.Gap3;
             cfg.MirrorColumns = true;
             cfg.ColumnDetentForcePct = 0;
             cfg.BarrierForcePct = 0;
@@ -493,6 +498,7 @@ namespace AB9ActiveShifter.Tests
             // The walls own the box, so the gate only guards the crossing itself. Approach on
             // either side is free - no long zone dragging the stick around the channel.
             EngineConfig cfg = FullGainConfig();
+            cfg.LockoutPlacement = LockoutPlacement.Gap3;
             cfg.ColumnDetentForcePct = 0;
             cfg.BarrierForcePct = 0;
             ForceComposer c = Composer(cfg);
@@ -510,6 +516,7 @@ namespace AB9ActiveShifter.Tests
             // a column. A huge bite must still not stretch the gate outward, and must still leave
             // a flat core in the middle rather than collapsing to a spike.
             EngineConfig cfg = FullGainConfig();
+            cfg.LockoutPlacement = LockoutPlacement.Gap3;
             cfg.WallRamp = 6000;
             cfg.ColumnDetentForcePct = 0;
             cfg.BarrierForcePct = 0;
@@ -548,7 +555,7 @@ namespace AB9ActiveShifter.Tests
             // stops it, assumes it has reached a column, and finds fore/aft neither engages a
             // gear nor explains itself. Its inner face now begins where the 5/6 column's band
             // ends, so meeting the gate means the column is directly behind you.
-            GateGeometry geo = new EngineConfig().BuildGeometry();
+            GateGeometry geo = new EngineConfig { LockoutPlacement = LockoutPlacement.Gap3 }.BuildGeometry();
 
             int innerFace = geo.LockoutCentre - geo.LockoutHalfWidth;
             int columnBand = geo.ColumnTarget(Column.C3) + geo.ColumnExitHalfWidth(Column.C3);
@@ -761,6 +768,7 @@ namespace AB9ActiveShifter.Tests
             // Below the tunnel the boundary is the plain midpoint, so the lever keeps 5/6's inward
             // wall the whole way across the gate's band.
             EngineConfig cfg = FullGainConfig();
+            cfg.LockoutPlacement = LockoutPlacement.Gap3;
             GateGeometry geo = cfg.BuildGeometry();
             int deep = Center - cfg.EngageDepth - 2000;
 
@@ -982,6 +990,7 @@ namespace AB9ActiveShifter.Tests
                 foreach (bool mirrorColumns in new[] { false, true })
                 {
                     EngineConfig cfg = MouthConfig(shape);
+                    cfg.LockoutPlacement = LockoutPlacement.Gap3;
                     cfg.MirrorColumns = mirrorColumns;
                     cfg.MouthDepth = 12000;
                     cfg.MouthOpenPct = 100;
@@ -997,6 +1006,7 @@ namespace AB9ActiveShifter.Tests
                         {
                             int shapedForce = Neutral(Composer(cfg), x, Center - depth).ConstantX;
                             EngineConfig square = MouthConfig(SlotMouthShape.Square);
+                            square.LockoutPlacement = LockoutPlacement.Gap3;
                             square.MirrorColumns = mirrorColumns;
                             square.LockoutForcePct = 100;
                             int plainForce = Neutral(Composer(square), x, Center - depth).ConstantX;
@@ -1495,6 +1505,7 @@ namespace AB9ActiveShifter.Tests
             // was live below the tunnel too and used midpoints down there. At the lockout gap those
             // are thousands of counts apart, so the window swallowed the gate's whole doorway.
             EngineConfig cfg = FullGainConfig();
+            cfg.LockoutPlacement = LockoutPlacement.Gap3;
             GateGeometry geo = cfg.BuildGeometry();
 
             for (int gap = 0; gap < geo.ColumnCount - 1; gap++)
@@ -1723,6 +1734,7 @@ namespace AB9ActiveShifter.Tests
             // the band in 20000-count swings. Held against a leaning hand, the toll must be
             // one number.
             EngineConfig cfg = FullGainConfig();
+            cfg.LockoutPlacement = LockoutPlacement.Gap3;
             cfg.DampingPct = 0;
             cfg.WallFrictionPct = 0;
             ForceComposer c = Composer(cfg);
@@ -2392,6 +2404,8 @@ namespace AB9ActiveShifter.Tests
             // accelerator and make the shake worse rather than better.
             EngineConfig plain = FullGainConfig();
             EngineConfig inverted = FullGainConfig();
+            plain.LockoutPlacement = LockoutPlacement.Gap3;
+            inverted.LockoutPlacement = LockoutPlacement.Gap3;
             inverted.InvertConstantY = true;
 
             foreach (EngineConfig cfg in new[] { plain, inverted })
@@ -2415,6 +2429,7 @@ namespace AB9ActiveShifter.Tests
         public void DampingNeverPushesTotalForceOutOfRange()
         {
             EngineConfig cfg = FullGainConfig();
+            cfg.LockoutPlacement = LockoutPlacement.Gap3;
             cfg.DampingPct = 80;
             cfg.ChannelWallForcePct = 100;
             cfg.ColumnPinForcePct = 100;
@@ -2437,6 +2452,8 @@ namespace AB9ActiveShifter.Tests
         {
             EngineConfig plain = FullGainConfig();
             EngineConfig inverted = FullGainConfig();
+            plain.LockoutPlacement = LockoutPlacement.Gap3;
+            inverted.LockoutPlacement = LockoutPlacement.Gap3;
             inverted.InvertConstantX = true;
 
             int a = Neutral(Composer(plain), GateCentre(plain) + 1800, Center).ConstantX;
@@ -2471,6 +2488,8 @@ namespace AB9ActiveShifter.Tests
         {
             EngineConfig full = FullGainConfig();
             EngineConfig half = FullGainConfig();
+            full.LockoutPlacement = LockoutPlacement.Gap3;
+            half.LockoutPlacement = LockoutPlacement.Gap3;
             half.OverallGainPct = 50;
 
             int between = (C2 + C3) / 2;
@@ -2598,6 +2617,7 @@ namespace AB9ActiveShifter.Tests
             Assert.Equal(4, h7r.ColumnCount);
             Assert.Equal(8, h7r.GearFor(Column.C4, ShiftDir.Back));
             Assert.Equal("R", h7r.LabelFor(8));
+            Assert.True(h7r.LockoutIsSlot);
 
             // 6+R: the slot that would hold 7 holds nothing. Reverse stays on button 8 - NOT
             // compacted down to fill the hole - so a game bound for any other pattern still
@@ -2607,10 +2627,12 @@ namespace AB9ActiveShifter.Tests
             Assert.False(h6r.SlotExists(Column.C4, ShiftDir.Fwd));
             Assert.Equal(8, h6r.GearFor(Column.C4, ShiftDir.Back));
             Assert.Equal("R", h6r.LabelFor(8));
+            Assert.True(h6r.LockoutIsSlot);
             Assert.Equal("6", h6r.LabelFor(6));
 
-            // 5+R: three columns spread over the full axis, no lockout, and reverse is still
-            // button 8. It used to be 6, which a game carrying 7+R bindings read as sixth
+            // 5+R: three columns spread over the full axis, no lateral gap lockout; reverse
+            // is still button 8 and is guarded in its own slot by PatternDefault. It used to be
+            // 6, which a game carrying 7+R bindings read as sixth
             // gear - reverse engaged at speed, reported from the driver's seat. The middle
             // column rounds to 32768 because full travel is an odd count.
             Assert.Equal(3, h5r.ColumnCount);
@@ -2619,6 +2641,7 @@ namespace AB9ActiveShifter.Tests
             Assert.Equal(5, h5r.GearFor(Column.C3, ShiftDir.Fwd));
             Assert.Equal(8, h5r.GearFor(Column.C3, ShiftDir.Back));
             Assert.Equal("R", h5r.LabelFor(8));
+            Assert.True(h5r.LockoutIsSlot);
             Assert.False(h5r.HasLockout);
 
             // Truck 6: the 5+R gate with the reverse branch gone - six plain slots on buttons
@@ -2667,10 +2690,10 @@ namespace AB9ActiveShifter.Tests
         }
 
         [Fact]
-        public void TheFiveGearGateHasNoLockoutAnywhere()
+        public void TheFiveGearGateHasNoGapLockoutButGuardsReverseSlot()
         {
-            // No lockout means no displaced crest: every barrier sits at its gap's midpoint,
-            // and no position on the axis feels the one-way toll.
+            // No lateral gap gate means every barrier sits at its gap's midpoint. The reverse
+            // slot still has its own fore/aft entry toll, represented separately from HasLockout.
             EngineConfig cfg = FullGainConfig();
             cfg.Pattern = GatePattern.H5R;
             GateGeometry geo = cfg.BuildGeometry();
@@ -2682,6 +2705,8 @@ namespace AB9ActiveShifter.Tests
             }
 
             Assert.False(geo.InLockoutGate(geo.LockoutCentre));
+            Assert.True(geo.LockoutIsSlot);
+            Assert.Equal(8, geo.GearFor(geo.LockoutSlotColumn, geo.LockoutSlotDir));
         }
 
         [Fact]
@@ -2904,6 +2929,23 @@ namespace AB9ActiveShifter.Tests
             ForceFrame deep = c.Compose(GateState.Traveling, Column.C1, ShiftDir.Fwd,
                                         C1, 2000, 0, 0, 0);
             Assert.Equal(0, deep.ConstantX);
+        }
+
+        [Fact]
+        public void TheHomeSpringIsStrictlyNeutralOnly()
+        {
+            EngineConfig cfg = HomeSpringOnly();
+            cfg.ColumnPinForcePct = 0;
+            ForceComposer c = Composer(cfg);
+
+            // At a shallow but latched slot depth the old depth fade still left a little
+            // home pull. A gear column must own X completely once the state machine leaves N.
+            ForceFrame traveling = c.Compose(GateState.Traveling, Column.C1, ShiftDir.Fwd,
+                C1, Center - 3600, 0, 0, 0);
+            ForceFrame engaged = c.Compose(GateState.Engaged, Column.C1, ShiftDir.Fwd,
+                C1, Center - 3600, 0, 0, 0);
+            Assert.Equal(0, traveling.ConstantX);
+            Assert.Equal(0, engaged.ConstantX);
         }
 
         [Fact]

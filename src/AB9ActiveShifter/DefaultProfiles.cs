@@ -5,7 +5,7 @@ using AB9ActiveShifter.Core;
 namespace AB9ActiveShifter
 {
     /// <summary>
-    /// What a machine with no saved settings starts with: twelve profiles rather than bare
+    /// What a machine with no saved settings starts with: thirteen profiles rather than bare
     /// defaults, written out to disk on that first start so they are ordinary settings from then
     /// on - editable, resettable, and never re-applied over anything a user has tuned.
     /// <para>
@@ -78,19 +78,20 @@ namespace AB9ActiveShifter
         public const string ShortThrowName = "7+R lockout (short throw, loose)";
         public const string SportShortThrowName = "7+R lockout (short throw, stiff, sport)";
         public const string FiveRName = "5+R";
+        public const string SixRName = "6+R";
         public const string FiveRSportShortThrowName = "5+R (narrow, short throw, stiff, sport)";
         public const string FiveRWideName = "5+R wide";
         public const string FourRallyName = "4+R classic rally";
+        public const string FourRSportShortThrowName = "4+R (narrow, short throw, stiff, sport)";
         public const string SequentialName = "Sequential";
         public const string SequentialStiffShortName = "Sequential (stiff, short)";
-        public const string SequentialV2Name = "Sequential V2 (dogbox)";
         public const string PrndName = "Automatic (PRND)";
         public const string TruckName = "Truck 6-gear (low-range lockout)";
         public const string HandbrakeName = "Handbrake (progressive)";
 
         private static readonly string[] BareNames =
         {
-            SevenRName, ShortThrowName, SportShortThrowName, FiveRName, FiveRSportShortThrowName, FiveRWideName, FourRallyName, SequentialName, SequentialStiffShortName, SequentialV2Name, PrndName,
+            SevenRName, ShortThrowName, SportShortThrowName, FiveRName, SixRName, FiveRSportShortThrowName, FiveRWideName, FourRallyName, FourRSportShortThrowName, SequentialName, SequentialStiffShortName, PrndName,
             TruckName, HandbrakeName
         };
 
@@ -168,6 +169,14 @@ namespace AB9ActiveShifter
             ShifterSettings fiveR = SettingsCloner.Clone(fiveRWide);
             fiveR.PatternWidthPct = NarrowWidthPct;
 
+            // 6+R uses four columns (the 7th slot is absent). Match the compact 5+R sport
+            // pitch rather than reusing its percentage: 5+R at 40% spans two gaps, while
+            // 6+R at 60% spans three, giving both the same centre-to-centre spacing.
+            // All force, corridor, mouth, neutral-return and reverse-guard settings stay shared.
+            ShifterSettings sixR = SettingsCloner.Clone(FiveRSportShortThrow());
+            sixR.Pattern = GatePattern.H6R;
+            sixR.PatternWidthPct = 60;
+
             // Classic four-speed rally gate: 1/2 in the left column, 3/4 in the
             // centre column and R in the outer rear slot. Mirror columns/slots remain
             // available for cars whose reverse position differs.
@@ -175,15 +184,23 @@ namespace AB9ActiveShifter
             fourRally.Pattern = GatePattern.H4R;
             fourRally.PatternWidthPct = NarrowWidthPct;
 
+            // Sport 4+R is the same compact, short-throw and dynamically stabilised tune
+            // as the 5+R Sport profile. Only the gear map changes: the third forward slot
+            // becomes the reverse slot, leaving the unused outer forward position empty.
+            ShifterSettings fourRSport = SettingsCloner.Clone(FiveRSportShortThrow());
+            fourRSport.Pattern = GatePattern.H4R;
+
             var profiles = new List<ShifterProfile>
             {
                 new ShifterProfile { Name = Preset(SevenRName), Settings = sevenR },
                 new ShifterProfile { Name = Preset(ShortThrowName), Settings = ShortThrow() },
                 new ShifterProfile { Name = Preset(SportShortThrowName), Settings = SportShortThrow() },
                 new ShifterProfile { Name = Preset(FiveRName), Settings = fiveR },
+                new ShifterProfile { Name = Preset(SixRName), Settings = sixR },
                 new ShifterProfile { Name = Preset(FiveRSportShortThrowName), Settings = FiveRSportShortThrow() },
                 new ShifterProfile { Name = Preset(FiveRWideName), Settings = fiveRWide },
                 new ShifterProfile { Name = Preset(FourRallyName), Settings = fourRally },
+                new ShifterProfile { Name = Preset(FourRSportShortThrowName), Settings = fourRSport },
                 new ShifterProfile { Name = Preset(SequentialName), Settings = Sequential() },
                 new ShifterProfile { Name = Preset(SequentialStiffShortName), Settings = SequentialStiffShort() },
                 new ShifterProfile { Name = Preset(PrndName), Settings = Automatic() },
@@ -276,12 +293,17 @@ namespace AB9ActiveShifter
             s.DetentHoldPct = 40;
             s.DetentHysteresis = 905;
 
-            // The tunnel band, and the lockout: firmer and much wider than default, so crossing
-            // into 7/R is a deliberate shove rather than a bump.
+            // The tunnel band and reverse-slot lockout. The lockout is deliberately attached
+            // to R's fore/aft mouth, not to the lateral move into the outer column; the engine
+            // speed-gates it in forward motion so reverse cannot be selected at road speed.
             s.ChannelHalfEnter = 3268;
             s.ChannelHalfExit = 4051;
             s.LockoutForcePct = 90;
             s.LockoutHalfWidth = 6000;
+            s.LockoutPlacement = LockoutPlacement.Slot;
+            s.LockoutSlotGear = 8;
+            s.LockoutSlotDirection = LockoutSlotDirection.Entry;
+            s.HomeSpringPct = 25;
 
             // Nothing in the tunnel between columns, and angled mouths feeding the slots.
             s.BarrierForcePct = 0;

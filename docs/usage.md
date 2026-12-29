@@ -26,7 +26,7 @@ Use **Options → Refresh base** for another read.
    1     3     5     7
    |     |     |     |
    +-----+--+--+--#--+     +  column        -- neutral channel
-   |     |     |     |     #  lockout gate   -  ordinary hump
+   |     |     |     |     # optional gap lockout - ordinary hump
    2     4     6     R
 ```
 
@@ -34,16 +34,17 @@ Four columns: **1/2, 3/4, 5/6, 7/R**, reverse bottom-right. The stick is not rea
 the plugin renders walls between the columns, a tunnel to slide along, and a detent that snicks
 into each slot.
 
-Sliding along the neutral tunnel there is a light hump between the ordinary columns, and
-immediately past 5/6 the **lockout gate**: a compact band of flat force pushing back toward the
-main gears the whole way across. Crossing it costs the same effort however fast you move the
-lever, so it cannot be flicked through. Coming back out of 7/R is assisted, like a real range
-gate. Once slotted in 7 or R the column behaves exactly like the others. The toll is the gate's
-force (90% in the shipped profiles) times its width, and both are adjustable.
+A lateral **gap lockout** is still available when a profile explicitly selects Gap 1, 2 or 3.
+It is a compact band of flat force across the neutral tunnel, with a one-way or two-way toll; its
+width and force remain adjustable. This is useful for range-gate layouts, but it is no longer the
+H-pattern default because it can interfere with the sideways move into the outer column.
 
-That is what the lockout is *for*: without one there is nothing between 5th and reverse but empty
-travel, and a rushed downshift can find it. The whole design follows from wanting a barrier that a
-hurried hand cannot get through by accident and a deliberate one can.
+The H-pattern default now places the lockout on the **reverse slot itself**, so it resists the
+fore/aft entry into R rather than the sideways move toward the outer column. It arms above
+**20 km/h** in a reported forward gear, releases below **15 km/h** or immediately when reverse is
+reported. It stays latched through the neutral transition after a forward gear, so it cannot
+disappear while the lever is being moved toward R; it will not arm from neutral alone. Stale
+telemetry fails open.
 
 The lockout is **configurable** per profile: put it between any two columns or on a single slot's
 mouth (a reverse lockout, say), point it either way or both, or turn it off. Beyond the
@@ -60,9 +61,10 @@ different gear, it just pushes you back into the one you are in. And pushing int
 off-column is guided onto the slot by its **tapered mouth** rather than dead-ending against the
 divider, the way a real gate's chamfered entry feeds the lever in.
 
-An optional **neutral spring** (off by default) pulls the lever toward the 3/4 column while in
-neutral, fading out with depth — dial it up and a released lever drifts home across the notches,
-the way a real H lever rests at the 3/4 gate.
+The H presets use a **neutral spring** at 25%: it pulls the lever toward the 3/4 column only
+while the state machine is in neutral, and is absent as soon as a gear column owns the lever.
+Custom profiles can tune it or turn it off. This gives the lever the natural 3/4 resting position
+without pulling sideways while a gear is engaged.
 
 ## Patterns
 
@@ -70,9 +72,9 @@ Eight, selectable per **profile** on Main:
 
 | Pattern | |
 | --- | --- |
-| **7+R** | The full gate above, with the lockout |
+| **7+R** | The full gate above, with a speed-gated reverse-slot lockout |
 | **6+R** | The slot where 7 would sit genuinely does not exist — the wall over it never opens, so the lever cannot enter it at all. The stock firmware's 6+R leaves the seven-gear gate rendered with that slot merely inert, which is no guard against the misshift that choosing six gears is meant to prevent |
-| **5+R** | Three wider columns, no lockout by default. Standard presets at 60% width and *wide* at the full sweep; **5+R (narrow, short throw, stiff, sport)** uses 40% width, short slot stops, the sport detent and base resistance |
+| **5+R** | Three columns with a reverse-slot lockout. Standard preset at 60% width and *wide* at the full sweep; **5+R (narrow, short throw, stiff, sport)** keeps 40% column spacing and a 468-count slot corridor, with lateral wall force matched to the geometry-clipped slot-wall face to preserve the standard gradient |
 | **4+R classic rally** | Three columns: 1/2 on the left, 3/4 in the centre and reverse in the outer rear slot. The remaining outer slot is empty. Reverse uses output button 8; mirror the columns/slots if your car's reverse position differs. |
 | **Sequential** | A sprung fore/aft lever: one shift per stroke, with a click you can tune |
 | **Automatic (P R N D)** | A selector lane: four fixed positions in a line, a button held at whichever one the lever is in. No neutral to come back through and no gear to engage — the lever is always somewhere |

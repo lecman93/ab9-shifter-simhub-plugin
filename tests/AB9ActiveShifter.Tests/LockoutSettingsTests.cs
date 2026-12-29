@@ -135,10 +135,18 @@ namespace AB9ActiveShifter.Tests
         {
             var s = new ShifterSettings();
 
-            // The default: a gap (the pattern's own), dials shown, gap wording.
+            // PatternDefault is the reverse-slot guard in reverse-bearing H patterns. The
+            // geometry summary explains the effective slot; only explicit Slot shows its
+            // gear/direction pickers, and only explicit gaps show a width/direction band.
             Assert.True(s.ShowsLockoutDials);
-            Assert.True(s.IsLockoutOnGap);
+            Assert.False(s.IsLockoutOnGap);
             Assert.False(s.IsLockoutOnSlot);
+            Assert.True(s.IsLockoutSlotDirectionVisible);
+
+            s.Pattern = GatePattern.H6;
+            Assert.False(s.IsLockoutSlotDirectionVisible);
+            Assert.False(s.ShowsLockoutDials);
+            s.Pattern = GatePattern.H7R;
 
             s.LockoutPlacement = LockoutPlacement.Slot;
             Assert.True(s.IsLockoutOnSlot);

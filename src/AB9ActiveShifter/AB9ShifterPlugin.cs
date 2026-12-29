@@ -525,6 +525,38 @@ namespace AB9ActiveShifter
         }
 
         /// <summary>
+        /// Associates a detected or previously detected vehicle with a profile from the Garage.
+        /// If that vehicle is the one currently reported by the game, the new profile is applied
+        /// immediately; otherwise the association is saved for the next time SimHub reports it.
+        /// </summary>
+        public bool AssignVehicleProfile(string game, string carModel, string profileName, out bool appliedLive)
+        {
+            appliedLive = false;
+            if (Store == null || string.IsNullOrWhiteSpace(carModel) || Store.Profiles == null) return false;
+            ShifterProfile target = null;
+            foreach (ShifterProfile profile in Store.Profiles)
+                if (profile != null && profile.Settings != null &&
+                    string.Equals(profile.Name, profileName, StringComparison.Ordinal))
+                { target = profile; break; }
+            if (target == null) return false;
+
+            bool isCurrent = string.Equals(carModel, _lastCarModel, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(game ?? string.Empty, _currentGame ?? string.Empty, StringComparison.OrdinalIgnoreCase);
+            bool needsLiveSwitch = isCurrent
+                && !string.Equals(Store.ActiveProfile, target.Name, StringComparison.Ordinal);
+            if (needsLiveSwitch && !CanActivateProfile(target)) return false;
+
+            if (!Store.AssignCarModel(carModel, target.Name)) return false;
+            SaveStore();
+
+            if (needsLiveSwitch) ActivateProfile(target.Name);
+            if (isCurrent)
+                appliedLive = string.Equals(Store.ActiveProfile, target.Name, StringComparison.Ordinal);
+            RaiseProfileChanged();
+            return true;
+        }
+
+        /// <summary>
         /// Moves one step around the profile cycle. Called from a bound hotkey, so it can arrive
         /// at any moment - mid-corner, mid-shift, with a gear held - and everything that makes
         /// that safe is already in the config swap: rebuilding the gate releases the held gear

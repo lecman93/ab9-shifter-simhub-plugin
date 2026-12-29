@@ -22,9 +22,15 @@ namespace AB9ActiveShifter.Tests
             GatePattern.H7R, GatePattern.H6R, GatePattern.H5R, GatePattern.H6, GatePattern.H4R
         };
 
-        private static GateGeometry Geo(GatePattern pattern, int widthPct = 100)
+        private static GateGeometry Geo(GatePattern pattern, int widthPct = 100,
+            LockoutPlacement placement = LockoutPlacement.PatternDefault)
         {
-            return new EngineConfig { Pattern = pattern, PatternWidthPct = widthPct }.BuildGeometry();
+            return new EngineConfig
+            {
+                Pattern = pattern,
+                PatternWidthPct = widthPct,
+                LockoutPlacement = placement
+            }.BuildGeometry();
         }
 
         [Fact]
@@ -182,8 +188,8 @@ namespace AB9ActiveShifter.Tests
             // The gate places itself against a column rather than at a fixed position, so it has
             // to follow them in. A second copy of that position would not - which is the bug the
             // Monitor tab's shading once was.
-            GateGeometry full = Geo(GatePattern.H7R);
-            GateGeometry narrow = Geo(GatePattern.H7R, 60);
+            GateGeometry full = Geo(GatePattern.H7R, 100, LockoutPlacement.Gap3);
+            GateGeometry narrow = Geo(GatePattern.H7R, 60, LockoutPlacement.Gap3);
 
             Assert.True(full.HasLockout && narrow.HasLockout);
             Assert.True(narrow.LockoutCentre < full.LockoutCentre,

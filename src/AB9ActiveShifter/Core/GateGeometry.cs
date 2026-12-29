@@ -19,6 +19,7 @@ namespace AB9ActiveShifter.Core
         public const int AxisMin = 0;
         public const int AxisMax = 65535;
         public const int AxisCenter = 32767;
+        public const int ReverseGearNumber = 8;
 
         /// <summary>
         /// The narrowest the neutral tunnel's enter/exit band is allowed to be after repair. Not
@@ -57,10 +58,9 @@ namespace AB9ActiveShifter.Core
         public int ReverseGear { get; private set; }
 
         /// <summary>
-        /// Whether a lockout gate guards one of this gate's gaps. No longer a fact of the
-        /// pattern alone: the placement dial decides, and its default hands each pattern what
-        /// it has always shipped with. False for a Slot placement - a slot lockout is a
-        /// fore/aft force at one mouth, and every barrier crest stays at its gap's midpoint.
+        /// Whether a lockout gate guards one of this gate's gaps. False for a Slot placement:
+        /// a slot lockout is a fore/aft force at one mouth, and every barrier crest stays at its
+        /// gap's midpoint. PatternDefault now resolves to the reverse slot when the pattern has R.
         /// </summary>
         public bool HasLockout { get; private set; }
 
@@ -98,8 +98,8 @@ namespace AB9ActiveShifter.Core
         public LockoutPlacement RequestedLockoutPlacement { get; private set; }
 
         /// <summary>
-        /// The placement actually built: PatternDefault resolved to a real gap or Off, an
-        /// impossible gap clamped to the last one, a slot the pattern does not hold turned Off.
+        /// The placement actually built: PatternDefault resolved to a reverse slot or Off,
+        /// an impossible gap clamped to the last one, a slot the pattern does not hold turned Off.
         /// </summary>
         public LockoutPlacement EffectiveLockoutPlacement { get; private set; }
 
@@ -172,7 +172,7 @@ namespace AB9ActiveShifter.Core
         {
             Pattern = pattern;
             ColumnCount = pattern == GatePattern.H5R || pattern == GatePattern.H6 || pattern == GatePattern.H4R ? 3 : 4;
-            ReverseGear = 8;
+            ReverseGear = ReverseGearNumber;
 
             MirrorColumns = mirrorColumns;
             MirrorSlots = mirrorSlots;
@@ -239,9 +239,9 @@ namespace AB9ActiveShifter.Core
 
         /// <summary>
         /// Resolves the placement dial into an actual gate, and positions it. PatternDefault
-        /// hands each pattern what it always shipped with - 7+R and 6+R guard their last gap,
-        /// the rest have none - which is what keeps a configuration that predates the dial
-        /// behaving exactly as it always did. An impossible request is repaired, never obeyed
+        /// means the reverse slot whenever the pattern has one; a six-speed H without reverse
+        /// gets no lockout. Gap lockouts remain explicit profile choices. An impossible request
+        /// is repaired, never obeyed
         /// blindly and never thrown on: a gap the pattern does not have clamps to its last gap
         /// (the user asked for a lockout; silently having none is the bigger surprise), and a
         /// slot gear the pattern does not hold turns the lockout off (there is no nearest
@@ -266,11 +266,20 @@ namespace AB9ActiveShifter.Core
             LockoutPlacement resolved = placement;
             if (placement == LockoutPlacement.PatternDefault)
             {
-                // The position each pattern has always had; the direction dial still applies,
-                // and its own default is the one-way gate 7+R has always been.
-                resolved = Pattern == GatePattern.H7R || Pattern == GatePattern.H6R
-                    ? LockoutPlacement.Gap1 + (ColumnCount - 2)
-                    : LockoutPlacement.Off;
+                // The default guard belongs in R's own fore/aft mouth, never on the lateral
+                // move into the outer column. This keeps 7th/6th freely selectable and makes
+                // the reverse protection consistent across every H pattern that has an R slot.
+                Column reverseColumn;
+                ShiftDir reverseDirection;
+                if (TryFindSlot(ReverseGearNumber, out reverseColumn, out reverseDirection))
+                {
+                    resolved = LockoutPlacement.Slot;
+                    slotGear = ReverseGearNumber;
+                }
+                else
+                {
+                    resolved = LockoutPlacement.Off;
+                }
             }
 
             if (resolved == LockoutPlacement.Slot)

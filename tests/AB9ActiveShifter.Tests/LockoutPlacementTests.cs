@@ -7,8 +7,8 @@ namespace AB9ActiveShifter.Tests
     /// <summary>
     /// The lockout's placement dial: where the gate actually lands for each pattern, direction
     /// and mirror flag, and what happens to a request the pattern cannot honour. The load-bearing
-    /// property is the first test - the dial's default must rebuild today's geometry exactly,
-    /// because that is the entire migration story for every saved configuration that predates it.
+    /// property is the first test - the default must guard R's own slot on every reverse-bearing
+    /// H pattern, while explicit gap choices remain available for other mechanical layouts.
     /// </summary>
     public class LockoutPlacementTests
     {
@@ -27,35 +27,30 @@ namespace AB9ActiveShifter.Tests
         }
 
         [Fact]
-        public void TheDefaultPlacementIsExactlyTheConfiguredLastGap()
+        public void PatternDefaultGuardsTheReverseSlotOnEveryHPatternThatHasReverse()
         {
-            // PatternDefault must be indistinguishable from asking for the last gap explicitly,
-            // and must resolve to nothing on the patterns that never had a gate. This is what
-            // lets a saved configuration with no placement key behave exactly as it always did.
+            // Default protection is now in R's fore/aft slot, not on the lateral approach to
+            // the outer column. This leaves 6th/7th selectable and is consistent across H maps.
             foreach (bool mirror in new[] { false, true })
             {
-                foreach (GatePattern p in new[] { GatePattern.H7R, GatePattern.H6R })
+                foreach (GatePattern p in new[] { GatePattern.H7R, GatePattern.H6R, GatePattern.H5R, GatePattern.H4R })
                 {
                     GateGeometry byDefault = Geo(p, LockoutPlacement.PatternDefault, mirror: mirror);
-                    GateGeometry explicitly = Geo(p, LockoutPlacement.Gap3, mirror: mirror);
+                    GateGeometry explicitSlot = Geo(p, LockoutPlacement.Slot, mirror: mirror, slotGear: GateGeometry.ReverseGearNumber);
 
-                    Assert.True(byDefault.HasLockout, p + " should keep its gate");
-                    Assert.Equal(explicitly.LockoutGapIndex, byDefault.LockoutGapIndex);
-                    Assert.Equal(explicitly.LockoutCentre, byDefault.LockoutCentre);
-                    Assert.Equal(explicitly.LockoutHalfWidth, byDefault.LockoutHalfWidth);
-                    Assert.Equal(LockoutPlacement.Gap3, byDefault.EffectiveLockoutPlacement);
+                    Assert.True(byDefault.LockoutIsSlot, p + " should guard its reverse slot");
+                    Assert.False(byDefault.HasLockout, p + " must not put a barrier between columns");
+                    Assert.Equal(LockoutPlacement.Slot, byDefault.EffectiveLockoutPlacement);
+                    Assert.Equal(explicitSlot.LockoutSlotColumn, byDefault.LockoutSlotColumn);
+                    Assert.Equal(explicitSlot.LockoutSlotDir, byDefault.LockoutSlotDir);
                     Assert.False(byDefault.LockoutPlacementRepaired);
                 }
 
-                foreach (GatePattern p in new[] { GatePattern.H5R, GatePattern.H6, GatePattern.H4R })
-                {
-                    GateGeometry geo = Geo(p, LockoutPlacement.PatternDefault, mirror: mirror);
-
-                    Assert.False(geo.HasLockout, p + " has never shipped a gate");
-                    Assert.Equal(-1, geo.LockoutGapIndex);
-                    Assert.Equal(LockoutPlacement.Off, geo.EffectiveLockoutPlacement);
-                    Assert.False(geo.LockoutPlacementRepaired);
-                }
+                GateGeometry sixSpeed = Geo(GatePattern.H6, LockoutPlacement.PatternDefault, mirror: mirror);
+                Assert.False(sixSpeed.LockoutIsSlot);
+                Assert.False(sixSpeed.HasLockout);
+                Assert.Equal(LockoutPlacement.Off, sixSpeed.EffectiveLockoutPlacement);
+                Assert.False(sixSpeed.LockoutPlacementRepaired);
             }
         }
 

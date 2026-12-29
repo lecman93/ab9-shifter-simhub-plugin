@@ -128,6 +128,7 @@ src/AB9ActiveShifter/
     EngineConfig.cs        Immutable per-tick config snapshot + every default value
     TuningScale.cs         Pure reversible 0–100 display mapping; saved tuning stays in original units
     GateGeometry.cs        Column targets, hysteresis bands, gear map, unit conversions
+    ReverseLockoutSpeedGate.cs Forward-speed hysteresis for the reverse-slot interlock
     GateStateMachine.cs    Neutral / Traveling / Engaged with hysteresis and resync
     SequentialStateMachine.cs One shift per stroke, engage/release hysteresis, resync
     PrndLane.cs            Where an automatic's four positions are, what they are called, and
@@ -488,9 +489,9 @@ runners cannot load, so anything worth testing must not touch it.
   not exist yet is `ColumnAt`, so a cold start is pushed toward the column that is about to claim it.
 - Barriers fade out with depth as the slot walls fade in, and they are applied in **both** branches —
   anything indexed on the state machine puts the step back.
-- **The lockout gate positions itself** against the approach-side column of whichever gap the
-  placement dial points it at (`GateGeometry.LockoutCentre`; the traditional last-gap gate is the
-  `PatternDefault` resolution), and the lateral guide's column boundaries are the barrier crests,
+- **The gap lockout positions itself** against the approach-side column of whichever gap the
+  placement dial points it at (`GateGeometry.LockoutCentre`); `PatternDefault` now means a reverse
+  slot toll when the H pattern has R, not a lateral gap. The lateral guide's column boundaries are the barrier crests,
   not the geometric midpoints. Anything that needs to know where the lockout is must ask the
   geometry — a second copy of that position silently drifts (the Monitor tab's shading used to be
   exactly that bug, and the placement summary asks a freshly built geometry for the same reason).
